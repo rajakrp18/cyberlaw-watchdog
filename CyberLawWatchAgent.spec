@@ -17,6 +17,10 @@ ROOT = Path(SPECPATH)
 BACKEND_DIR = ROOT / 'backend'
 FRONTEND_OUT = ROOT / 'frontend' / 'out'
 DB_FILE = BACKEND_DIR / 'lexsentry.db'
+if not DB_FILE.exists() and (ROOT / 'lexsentry.db').exists():
+    DB_FILE = ROOT / 'lexsentry.db'
+
+ICON_FILE = ROOT / 'frontend' / 'public' / 'favicon.ico'
 
 datas = [
     (str(FRONTEND_OUT), 'frontend/out'),
@@ -127,7 +131,8 @@ exe = EXE(
     upx=False,
     upx_exclude=[],
     runtime_tmpdir=None,
-    console=True,           # Keep console visible so user sees startup progress and logs
+    console=False,          # 100% GUI windowed mode: zero terminal / cmd windows pop up
+    icon=str(ICON_FILE) if ICON_FILE.exists() else None,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,

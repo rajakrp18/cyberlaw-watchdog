@@ -76,9 +76,50 @@ if settings.get_cors_origins():
 
 app.include_router(api_router, prefix="/api/v1")
 
+import time
+
+_last_heartbeat = time.time()
+
 @app.get("/health")
 def health_check():
     return {"status": "ok", "app": settings.app_name}
+
+@app.get("/api/v1/heartbeat")
+@app.post("/api/v1/heartbeat")
+def heartbeat_endpoint():
+    global _last_heartbeat
+    _last_heartbeat = time.time()
+    return {"status": "ok", "timestamp": _last_heartbeat}
+
+@app.get("/api/v1/shutdown")
+@app.post("/api/v1/shutdown")
+def shutdown_endpoint():
+    logger.info("Shutdown requested via /api/v1/shutdown. Exiting cleanly...")
+    import threading
+    def _do_exit():
+        time.sleep(0.4)
+        import os
+        os._exit(0)
+    threading.Thread(target=_do_exit, daemon=True).start()
+    return {"status": "shutting_down"}
+
+@app.get("/api/v1/open-url")
+def open_url_endpoint(url: str):
+    import webbrowser
+    import os
+    logger.info(f"Opening external URL in system default browser: {url}")
+    try:
+        success = webbrowser.open(url)
+        if not success:
+            os.system(f'start "" "{url}"')
+        return {"status": "ok", "url": url}
+    except Exception as e:
+        logger.error(f"Error opening URL {url}: {e}")
+        try:
+            os.system(f'start "" "{url}"')
+            return {"status": "fallback_ok", "url": url}
+        except Exception as e2:
+            return {"status": "error", "message": str(e2)}
 
 # ─── Serve Next.js static export ─────────────────────────────────────────────
 # Mount AFTER API routes so /api/v1/* takes priority

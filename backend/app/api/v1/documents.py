@@ -353,10 +353,10 @@ LIVE_INGESTION_QUEUE = [
     },
     {
         "source_name": "High Court of Karnataka",
-        "source_url": "https://karnatakahiighcourt.kar.nic.in",
+        "source_url": "https://karnatakahighcourt.kar.nic.in",
         "source_type": SourceType.COURT,
         "title": "Crl.P. 5104/2026: Karnataka HC — Student Mule Account: Bail Granted & Immediate Release of Non-Tainted College Funds",
-        "original_url": "https://karnatakahiighcourt.kar.nic.in/crlp_5104_2026.pdf",
+        "original_url": "https://karnatakahighcourt.kar.nic.in/crlp_5104_2026.pdf",
         "authority": "High Court of Karnataka",
         "document_type": DocumentType.JUDGMENT,
         "content_hash": "hash_kar_5104_2026",
