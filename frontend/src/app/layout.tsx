@@ -9,14 +9,14 @@ export const metadata: Metadata = {
   description: "Autonomous Regulatory & Judicial Intelligence Counsel for Indian Cyber Law, Bank Account Freezes & Restitution",
   icons: {
     icon: [
-      { url: "/favicon.ico?v=20261123e", sizes: "any" },
-      { url: "/icon-32x32.png?v=20261123e", sizes: "32x32", type: "image/png" },
-      { url: "/icon-16x16.png?v=20261123e", sizes: "16x16", type: "image/png" },
-      { url: "/icon.png?v=20261123e", type: "image/png" },
-      { url: "/logo.png?v=20261123e", type: "image/png" }
+      { url: "/favicon.ico?v=20261123f", sizes: "any" },
+      { url: "/icon-32x32.png?v=20261123f", sizes: "32x32", type: "image/png" },
+      { url: "/icon-16x16.png?v=20261123f", sizes: "16x16", type: "image/png" },
+      { url: "/icon.png?v=20261123f", type: "image/png" },
+      { url: "/logo.png?v=20261123f", type: "image/png" }
     ],
-    shortcut: "/favicon.ico?v=20261123e",
-    apple: "/icon.png?v=20261123e"
+    shortcut: "/favicon.ico?v=20261123f",
+    apple: "/icon.png?v=20261123f"
   }
 };
 
@@ -26,15 +26,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark scroll-smooth">
+    <html lang="en" className="dark scroll-smooth" suppressHydrationWarning>
       <head>
-        <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261123e" />
-        <link rel="shortcut icon" href="/favicon.ico?v=20261123e" />
-        <link rel="icon" type="image/png" sizes="32x32" href="/icon-32x32.png?v=20261123e" />
-        <link rel="icon" type="image/png" sizes="16x16" href="/icon-16x16.png?v=20261123e" />
-        <link rel="apple-touch-icon" sizes="180x180" href="/icon.png?v=20261123e" />
+        <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261123f" />
+        <link rel="shortcut icon" href="/favicon.ico?v=20261123f" />
+        <link rel="icon" type="image/png" sizes="32x32" href="/icon-32x32.png?v=20261123f" />
+        <link rel="icon" type="image/png" sizes="16x16" href="/icon-16x16.png?v=20261123f" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/icon.png?v=20261123f" />
       </head>
-      <body className={`${inter.className} bg-[#080c14] text-slate-100 min-h-screen selection:bg-blue-600/30 selection:text-blue-200 antialiased`}>
+      <body className={`${inter.className} min-h-screen antialiased transition-colors duration-200 selection:bg-blue-600/30 selection:text-blue-800 dark:selection:text-blue-200`}>
         {children}
       </body>
     </html>

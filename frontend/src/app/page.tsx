@@ -38,7 +38,9 @@ import {
   EyeOff,
   Globe,
   Power,
-  ChevronDown
+  ChevronDown,
+  Sun,
+  Moon
 } from "lucide-react";
 import ReactMarkdown from 'react-markdown';
 
@@ -234,6 +236,39 @@ function getMatchedMatters(docTags: string[]) {
 }
 
 export default function Dashboard() {
+  // Theme Toggle: Light & Dark Mode
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("lexsentry_theme") as "dark" | "light" | null;
+      if (saved === "light" || saved === "dark") {
+        setTheme(saved);
+        if (saved === "dark") {
+          document.documentElement.classList.add("dark");
+        } else {
+          document.documentElement.classList.remove("dark");
+        }
+      } else {
+        document.documentElement.classList.add("dark");
+      }
+    } catch {
+      document.documentElement.classList.add("dark");
+    }
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    try {
+      localStorage.setItem("lexsentry_theme", next);
+    } catch {}
+    if (next === "dark") {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+  };
   const [documents, setDocuments] = useState<any[]>([]);
   const [selectedDoc, setSelectedDoc] = useState<any | null>(null);
   const [viewMode, setViewMode] = useState<"text" | "pdf">("pdf");
@@ -618,10 +653,10 @@ export default function Dashboard() {
   const paginatedDocs = filteredDocs.slice(startIndex, endIndex);
 
   return (
-    <div className="min-h-screen bg-[#080c14] text-slate-100 font-sans relative selection:bg-blue-600/30 selection:text-blue-200">
+    <div className="min-h-screen bg-slate-100 dark:bg-[#080c14] text-slate-900 dark:text-slate-100 font-sans relative selection:bg-blue-600/30 selection:text-blue-800 dark:selection:text-blue-200 transition-colors duration-200">
       
       {/* Ambient Top Lighting Gradient */}
-      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden dark:opacity-100 opacity-20 transition-opacity">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1100px] h-[360px] bg-gradient-to-b from-blue-600/12 via-indigo-600/6 to-transparent blur-3xl pointer-events-none" />
         <div className="absolute top-28 right-[-8%] w-[450px] h-[450px] bg-blue-500/4 blur-[130px] rounded-full pointer-events-none" />
         <div className="absolute top-60 left-[-8%] w-[450px] h-[450px] bg-indigo-500/4 blur-[130px] rounded-full pointer-events-none" />
@@ -630,7 +665,7 @@ export default function Dashboard() {
       <div className="relative z-10 flex flex-col min-h-screen p-3 md:p-6 max-w-[1640px] mx-auto w-full space-y-6">
         
         {/* Header - Executive Glassmorphic Bar */}
-        <header className="rounded-2xl border border-slate-800/80 bg-slate-900/60 backdrop-blur-xl p-4 md:p-5 shadow-2xl shadow-black/40 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <header className="rounded-2xl border border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/60 backdrop-blur-xl p-4 md:p-5 shadow-lg dark:shadow-2xl dark:shadow-black/40 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 shrink-0">
             {/* Judicial Crest Logo */}
             <div className="relative group cursor-pointer shrink-0">
@@ -645,7 +680,7 @@ export default function Dashboard() {
             </div>
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="text-xl md:text-2xl font-black tracking-tight text-white flex items-center gap-2">
+                <h1 className="text-xl md:text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
                   <span>Cyber Law Watch Agent</span>
                   <span className="text-xs font-serif italic text-amber-400/90 font-normal tracking-normal">(LexSentry)</span>
                 </h1>
@@ -653,7 +688,7 @@ export default function Dashboard() {
                   v1.0.0 Production Verified
                 </span>
               </div>
-              <p className="text-xs text-slate-400 font-medium mt-0.5 flex items-center gap-1.5 flex-wrap">
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 flex items-center gap-1.5 flex-wrap">
                 <span>Autonomous Regulatory & Precedent Counsel</span>
                 <span className="text-slate-600">•</span>
                 <span className="text-slate-300 font-semibold">Apex & High Courts, RBI, CERT-In, I4C 1930</span>
@@ -666,10 +701,10 @@ export default function Dashboard() {
           {/* Status & Action Controls */}
           <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap shrink-0 overflow-x-auto pb-1 lg:pb-0">
             {/* Live Monitoring Telemetry Badge */}
-            <div className="flex items-center gap-2 bg-slate-950/70 px-3.5 py-2 rounded-xl border border-slate-800/90 text-xs font-medium shrink-0 shadow-inner">
+            <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-950/70 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800/90 text-xs font-medium shrink-0 shadow-inner">
               <div className="flex items-center gap-1.5 border-r border-slate-800 pr-2.5">
                 <RefreshCw className="h-3.5 w-3.5 text-blue-400 animate-spin-slow shrink-0" />
-                <span className="text-slate-300 font-bold whitespace-nowrap text-[11px]">SC • HC • Regulators</span>
+                <span className="text-slate-700 dark:text-slate-300 font-bold whitespace-nowrap text-[11px]">SC • HC • Regulators</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="relative flex h-2 w-2 shrink-0">
@@ -712,6 +747,25 @@ export default function Dashboard() {
                 <span className="flex items-center gap-1 text-[10px] font-extrabold text-amber-300 bg-amber-500/15 px-1.5 py-0.5 rounded-full border border-amber-500/30 animate-pulse">
                   Setup Needed
                 </span>
+              )}
+            </button>
+
+            {/* Theme Toggle Button (Light & Dark Mode) */}
+            <button 
+              onClick={toggleTheme}
+              className="bg-white/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700/90 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700/80 px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer shrink-0"
+              title={`Switch to ${theme === "dark" ? "Light" : "Dark"} Mode`}
+            >
+              {theme === "dark" ? (
+                <>
+                  <Sun className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                  <span className="whitespace-nowrap">Light Mode</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+                  <span className="whitespace-nowrap">Dark Mode</span>
+                </>
               )}
             </button>
 
@@ -777,7 +831,7 @@ export default function Dashboard() {
         </section>
 
         {/* Filter & View Switcher Bar */}
-        <section className="bg-slate-900/60 backdrop-blur-xl p-4 rounded-2xl border border-slate-800/80 shadow-xl shadow-black/20 flex flex-col md:flex-row gap-3.5 justify-between items-center">
+        <section className="bg-white/95 dark:bg-slate-900/60 backdrop-blur-xl p-4 rounded-2xl border border-slate-200 dark:border-slate-800/80 shadow-md dark:shadow-xl dark:shadow-black/20 flex flex-col md:flex-row gap-3.5 justify-between items-center">
           <div className="flex flex-1 items-center gap-2.5 w-full md:max-w-md">
             <div className="relative w-full">
               <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -786,7 +840,7 @@ export default function Dashboard() {
                 placeholder="Search rulings, bank freeze, CrPC, BNSS, IT Act..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-8 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs font-medium text-slate-100 placeholder:text-slate-500 focus:bg-slate-950 focus:border-blue-500/60 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all shadow-inner"
+                className="w-full pl-9 pr-8 py-2.5 bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-950 focus:border-blue-500/60 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all shadow-inner"
               />
               {searchQuery && (
                 <button 
@@ -842,7 +896,7 @@ export default function Dashboard() {
             </div>
 
             {/* View Mode Toggle */}
-            <div className="flex bg-slate-950/80 p-1 rounded-xl border border-slate-800/90 shadow-inner">
+            <div className="flex bg-slate-100 dark:bg-slate-950/80 p-1 rounded-xl border border-slate-200 dark:border-slate-800/90 shadow-inner">
               <button 
                 onClick={() => setDisplayView("cards")} 
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${displayView === "cards" ? "bg-blue-600 text-white shadow-md shadow-blue-600/30" : "text-slate-400 hover:text-slate-200"}`}
@@ -866,10 +920,10 @@ export default function Dashboard() {
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7 items-start">
             
             {/* Main Feed: 4 columns */}
-            <div className="col-span-4 rounded-2xl border border-slate-800/80 bg-slate-900/60 backdrop-blur-xl shadow-2xl shadow-black/30 overflow-hidden flex flex-col">
-              <div className="p-4 md:p-5 border-b border-slate-800/80 bg-slate-950/40 flex justify-between items-center gap-3">
+            <div className="col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/60 backdrop-blur-xl shadow-md dark:shadow-2xl dark:shadow-black/30 overflow-hidden flex flex-col">
+              <div className="p-4 md:p-5 border-b border-slate-200 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-950/40 flex justify-between items-center gap-3">
                 <div>
-                  <h2 className="font-extrabold text-base text-white tracking-tight">Authoritative Jurisprudence Stream</h2>
+                  <h2 className="font-extrabold text-base text-slate-900 dark:text-white tracking-tight">Authoritative Jurisprudence Stream</h2>
                   <p className="text-xs text-slate-400 font-medium">
                     Showing <span className="font-bold text-slate-200">{filteredDocs.length === 0 ? 0 : startIndex + 1}–{endIndex}</span> of <span className="font-bold text-slate-200">{filteredDocs.length}</span> verified developments (Page {currentPage} of {totalPages})
                   </p>
@@ -953,7 +1007,7 @@ export default function Dashboard() {
             </div>
 
             {/* Matter Matching Action Queue: 3 columns */}
-            <div className="col-span-3 rounded-2xl border border-slate-800/80 bg-slate-900/60 backdrop-blur-xl shadow-2xl shadow-black/30 overflow-hidden flex flex-col">
+            <div className="col-span-3 rounded-2xl border border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/60 backdrop-blur-xl shadow-md dark:shadow-2xl dark:shadow-black/30 overflow-hidden flex flex-col">
               <div className="p-4 md:p-5 border-b border-slate-800/80 bg-slate-950/40">
                 <div className="flex items-center justify-between">
                   <h2 className="font-extrabold text-base text-white flex items-center gap-2">
@@ -2225,14 +2279,14 @@ function StatCard({
   };
 
   return (
-    <div className={`rounded-2xl border border-slate-800/80 bg-slate-900/60 backdrop-blur-xl shadow-xl shadow-black/20 p-5 transition-all duration-200 group ${glowBorderClasses[glowColor]}`}>
+    <div className={`rounded-2xl border border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/60 backdrop-blur-xl shadow-md dark:shadow-xl dark:shadow-black/20 p-5 transition-all duration-200 group ${glowBorderClasses[glowColor]}`}>
       <div className="flex items-center justify-between pb-2.5">
         <span className="tracking-wider text-[10px] font-black text-slate-400 uppercase">{title}</span>
-        <div className="p-2.5 bg-slate-950/80 rounded-xl border border-slate-800 group-hover:scale-105 transition-transform">{icon}</div>
+        <div className="p-2.5 bg-slate-100 dark:bg-slate-950/80 rounded-xl border border-slate-200 dark:border-slate-800 group-hover:scale-105 transition-transform">{icon}</div>
       </div>
-      <div className="text-3xl md:text-4xl font-black text-white tracking-tight mt-1">{value}</div>
-      <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-800/50">
-        <p className="text-[11px] text-slate-400 font-medium truncate pr-2">{subtitle}</p>
+      <div className="text-3xl md:text-4xl font-black text-slate-900 dark:text-white tracking-tight mt-1">{value}</div>
+      <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-200 dark:border-slate-800/50">
+        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate pr-2">{subtitle}</p>
         <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border shrink-0 ${badgeColorClasses[glowColor]}`}>
           {badgeText}
         </span>
