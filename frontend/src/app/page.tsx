@@ -632,9 +632,16 @@ export default function Dashboard() {
         {/* Header - Executive Glassmorphic Bar */}
         <header className="rounded-2xl border border-slate-800/80 bg-slate-900/60 backdrop-blur-xl p-4 md:p-5 shadow-2xl shadow-black/40 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 shrink-0">
-            {/* Judicial Crest Emblem */}
-            <div className="h-11 w-11 rounded-xl shadow-lg shadow-blue-500/30 ring-1 ring-cyan-400/40 shrink-0 overflow-hidden bg-slate-950 flex items-center justify-center relative group">
-              <img src="/icon.png?v=20261123b" alt="LexSentry Crest" className="h-full w-full object-cover rounded-xl transition-transform duration-300 group-hover:scale-105" />
+            {/* Judicial Crest Logo */}
+            <div className="relative group cursor-pointer shrink-0">
+              <div className="absolute -inset-1 bg-gradient-to-r from-cyan-500/30 via-blue-600/30 to-amber-500/20 rounded-2xl blur-md opacity-60 group-hover:opacity-100 transition-opacity duration-300"></div>
+              <div className="relative h-12 w-12 rounded-xl bg-slate-950/90 border border-slate-700/80 p-1 flex items-center justify-center overflow-hidden shadow-xl shadow-black/60 group-hover:border-cyan-400/60 transition-colors duration-300">
+                <img 
+                  src="/logo.png?v=20261123e" 
+                  alt="LexSentry Sovereign Crest" 
+                  className="h-full w-full object-contain filter drop-shadow-[0_0_8px_rgba(56,189,248,0.5)] transition-transform duration-300 group-hover:scale-110" 
+                />
+              </div>
             </div>
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
