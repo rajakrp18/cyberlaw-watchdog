@@ -633,8 +633,8 @@ export default function Dashboard() {
         <header className="rounded-2xl border border-slate-800/80 bg-slate-900/60 backdrop-blur-xl p-4 md:p-5 shadow-2xl shadow-black/40 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 shrink-0">
             {/* Judicial Crest Emblem */}
-            <div className="h-11 w-11 rounded-xl shadow-lg shadow-blue-600/25 ring-1 ring-white/20 shrink-0 overflow-hidden bg-slate-900">
-              <img src="/icon.png?v=20261123" alt="LexSentry Crest" className="h-full w-full object-cover" />
+            <div className="h-11 w-11 rounded-xl shadow-lg shadow-blue-500/30 ring-1 ring-cyan-400/40 shrink-0 overflow-hidden bg-slate-950 flex items-center justify-center relative group">
+              <img src="/icon.png?v=20261123b" alt="LexSentry Crest" className="h-full w-full object-cover rounded-xl transition-transform duration-300 group-hover:scale-105" />
             </div>
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
