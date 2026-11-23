@@ -26,8 +26,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark scroll-smooth" suppressHydrationWarning>
+    <html lang="en" className="scroll-smooth" suppressHydrationWarning>
       <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try { if (localStorage.getItem("lexsentry_theme") === "dark") { document.documentElement.classList.add("dark"); } else { document.documentElement.classList.remove("dark"); } } catch (e) {}`
+          }}
+        />
         <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261123f" />
         <link rel="shortcut icon" href="/favicon.ico?v=20261123f" />
         <link rel="icon" type="image/png" sizes="32x32" href="/icon-32x32.png?v=20261123f" />
