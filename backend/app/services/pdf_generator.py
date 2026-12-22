@@ -183,6 +183,7 @@ def generate_certified_document_pdf(doc: Any) -> bytes:
 
     cls = getattr(doc, "classification", None)
     rel_score = getattr(cls, "relevance_score", "P0") if cls else "P0"
+    rel_val = rel_score.value if hasattr(rel_score, "value") else str(rel_score)
     tags_list = getattr(cls, "tags_json", None) or getattr(cls, "tags", []) or []
     tags_str = ", ".join(tags_list) if tags_list else "BANK_ACCOUNT_FREEZE, NCRP, CYBER_LAW"
 
@@ -194,7 +195,7 @@ def generate_certified_document_pdf(doc: Any) -> bytes:
         [Paragraph("<b>Certified Authority</b>", meta_key_style), Paragraph(authority_name, meta_val_style)],
         [Paragraph("<b>Docket / Reference</b>", meta_key_style), Paragraph(title[:90], meta_val_style)],
         [Paragraph("<b>Date of Record</b>", meta_key_style), Paragraph(date_str, meta_val_style)],
-        [Paragraph("<b>Document Classification</b>", meta_key_style), Paragraph(f"{doc_type_val} • Priority {rel_score}", meta_val_style)],
+        [Paragraph("<b>Document Classification</b>", meta_key_style), Paragraph(f"{doc_type_val} • Priority {rel_val}", meta_val_style)],
         [Paragraph("<b>Legal Tags</b>", meta_key_style), Paragraph(tags_str, meta_val_style)],
         [Paragraph("<b>Verification Hash</b>", meta_key_style), Paragraph(f"<code>SHA-256: {content_hash}</code> (Verified Immutable)", meta_val_style)],
     ]

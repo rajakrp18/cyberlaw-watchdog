@@ -352,6 +352,14 @@ async def index_documents(db: AsyncSession, docs: Optional[List[Document]] = Non
             select(Document).options(selectinload(Document.classification), selectinload(Document.impact_note))
         )
         docs = res.scalars().all()
+    elif docs:
+        doc_ids = [d.id for d in docs]
+        res = await db.execute(
+            select(Document)
+            .options(selectinload(Document.classification), selectinload(Document.impact_note))
+            .where(Document.id.in_(doc_ids))
+        )
+        docs = res.scalars().all()
 
     # Determine which docs already have chunks
     existing_doc_ids_res = await db.execute(text("SELECT DISTINCT document_id FROM document_chunks"))

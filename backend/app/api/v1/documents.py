@@ -565,31 +565,28 @@ async def trigger_sync(db: AsyncSession = Depends(get_db)) -> Any:
                 db.add(doc)
                 await db.flush()
 
-                tags = ["BANK_ACCOUNT_FREEZE", "DIGITAL_ARREST", "CYBER_FRAUD", "NCRP"]
-                if "bail" in sdoc.title.lower():
-                    tags.append("ANTICIPATORY_BAIL")
-                if "102" in sdoc.title.lower() or "crpc" in sdoc.title.lower() or "bnss" in sdoc.title.lower():
-                    tags.append("SECTION_102")
+                from app.pipeline.ingest import build_fallback_analysis
+                fallback_cls, fallback_imp = build_fallback_analysis(sdoc.title, src_name, sdoc.raw_text)
 
                 cls = Classification(
                     id=uuid.uuid4(),
                     document_id=doc.id,
-                    relevance_score=RelevanceScore.P0 if "court" in src_name.lower() else RelevanceScore.P1,
-                    confidence=0.96,
-                    reasoning=f"Real-time intelligence discovered via {src_name} reporting on active cybercrime/freeze enforcement.",
-                    tags_json=tags
+                    relevance_score=fallback_cls["relevance"],
+                    confidence=fallback_cls["confidence"],
+                    reasoning=fallback_cls["reasoning"],
+                    tags_json=fallback_cls["tags"]
                 )
                 db.add(cls)
 
                 imp = ImpactNote(
                     id=uuid.uuid4(),
                     document_id=doc.id,
-                    what_happened=sdoc.title,
-                    authority_detail=src_name,
-                    legal_status="Judicial Precedent / Enforcement Directive" if "Court" in src_name else "Regulatory Advisory",
-                    what_changed="Active enforcement action regarding cyber fraud and bank debit blocks.",
-                    practical_relevance="Precedent cited to contest unwarranted account liens or clarify liability for cybercrime transactions.",
-                    caution="Confirm compliance with specific state cyber police guidelines and verified FIR copies."
+                    what_happened=fallback_imp["what_happened"],
+                    authority_detail=fallback_imp["authority_detail"],
+                    legal_status=fallback_imp["legal_status"],
+                    what_changed=fallback_imp["what_changed"],
+                    practical_relevance=fallback_imp["practical_relevance"],
+                    caution=fallback_imp["caution"]
                 )
                 db.add(imp)
                 newly_ingested.append(doc)
@@ -639,7 +636,7 @@ class TaskResponse(BaseModel):
 
 @router.get("/", response_model=DocumentListResponse)
 async def list_documents(
-    skip: int = 0, limit: int = 50, db: AsyncSession = Depends(get_db)
+    skip: int = 0, limit: int = 200, db: AsyncSession = Depends(get_db)
 ) -> Any:
     """Retrieve documents with classification, impact note, and reviews."""
     result = await db.execute(
