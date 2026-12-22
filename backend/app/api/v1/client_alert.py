@@ -66,7 +66,7 @@ Caution: {doc.impact_note.caution}
     body = None
 
     if settings.gemini_api_key:
-        models_to_try = [settings.gemini_model, "gemini-3.5-flash-lite", "gemini-3.5-flash"]
+        models_to_try = [settings.gemini_model, "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash"]
         for mod in models_to_try:
             try:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{mod}:generateContent?key={settings.gemini_api_key}"

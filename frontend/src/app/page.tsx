@@ -230,6 +230,9 @@ function getMatchedMatters(docTags: string[]) {
 
 const getApiBase = () => {
   if (typeof window !== "undefined") {
+    if (window.location.port === "3000") {
+      return "http://127.0.0.1:8080";
+    }
     if (window.location.protocol.startsWith("http")) {
       return "";
     }
@@ -304,7 +307,15 @@ export default function Dashboard() {
   const [isCopilotOpen, setIsCopilotOpen] = useState(false);
   const [isCopilotExpanded, setIsCopilotExpanded] = useState(false);
   const [copilotQuery, setCopilotQuery] = useState("");
-  const [chatHistory, setChatHistory] = useState<{role: "user" | "bot", content: string, citations?: any[]}[]>([]);
+  const [chatHistory, setChatHistory] = useState<{
+    role: "user" | "bot",
+    content: string,
+    citations?: any[],
+    retrieved_chunks?: any[],
+    abstained?: boolean,
+    confidence?: number,
+    retrieval_mode?: string
+  }[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
   
@@ -444,7 +455,7 @@ export default function Dashboard() {
     setIsTyping(true);
     
     try {
-      const res = await fetch("http://127.0.0.1:8080/api/v1/copilot/ask", {
+      const res = await fetch(`${getApiBase()}/api/v1/copilot/ask`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ 
@@ -454,7 +465,15 @@ export default function Dashboard() {
         })
       });
       const data = await res.json();
-      setChatHistory(prev => [...prev, { role: "bot", content: data.answer, citations: data.citations }]);
+      setChatHistory(prev => [...prev, {
+        role: "bot",
+        content: data.answer,
+        citations: data.citations,
+        retrieved_chunks: data.retrieved_chunks,
+        abstained: data.abstained,
+        confidence: data.confidence,
+        retrieval_mode: data.retrieval_mode
+      }]);
     } catch (err) {
       setChatHistory(prev => [...prev, { role: "bot", content: "Error connecting to Legal AI backend." }]);
     } finally {
@@ -1343,27 +1362,61 @@ export default function Dashboard() {
                         <FileText className="h-3.5 w-3.5 text-blue-600" /> Quoted Certified Judicial PDF Sources (Click to Open):
                       </p>
                       <div className="flex flex-col gap-1.5">
-                        {msg.citations.map((cit, cidx) => (
-                          <a 
-                            key={cidx} 
-                            href={cit.original_url} 
-                            target="_blank" 
-                            rel="noreferrer" 
-                            className="text-[11px] bg-white border border-blue-200 hover:border-blue-500 hover:bg-blue-50 p-2 rounded-lg flex items-center justify-between gap-2 text-slate-800 font-semibold group transition shadow-2xs"
-                            title={`Open official certified copy: ${cit.original_url}`}
-                          >
-                            <div className="flex items-center gap-2 truncate">
-                              <span className="bg-blue-600 text-white text-[10px] px-1.5 py-0.5 rounded font-black shrink-0">[{cidx + 1}]</span>
-                              <span className="truncate">{cit.title}</span>
-                            </div>
-                            <div className="flex items-center gap-1 text-[10px] text-blue-700 font-bold shrink-0 ml-1 group-hover:underline">
-                              <span>{cit.original_url.split('/').pop()}</span>
-                              <ArrowUpRight className="h-3 w-3" />
-                            </div>
-                          </a>
-                        ))}
+                        {msg.citations.map((cit, cidx) => {
+                          const targetHref = cit.pdf_url ? `${getApiBase()}${cit.pdf_url}` : (cit.original_url?.startsWith("/") ? `${getApiBase()}${cit.original_url}` : cit.original_url);
+                          return (
+                            <a 
+                              key={cidx} 
+                              href={targetHref} 
+                              target="_blank" 
+                              rel="noreferrer" 
+                              className="text-[11px] bg-white border border-blue-200 hover:border-blue-500 hover:bg-blue-50 p-2 rounded-lg flex items-center justify-between gap-2 text-slate-800 font-semibold group transition shadow-2xs"
+                              title={`Open certified PDF (${cit.matched_section || "Relevant Section"}) • Score: ${cit.relevance_score}`}
+                            >
+                              <div className="flex items-center gap-2 truncate">
+                                <span className="bg-blue-600 text-white text-[10px] px-1.5 py-0.5 rounded font-black shrink-0">[{cidx + 1}]</span>
+                                <span className="truncate">{cit.title}</span>
+                              </div>
+                              <div className="flex items-center gap-1.5 text-[10px] text-blue-700 font-bold shrink-0 ml-1 group-hover:underline">
+                                <span className="bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded text-[9px] font-mono">
+                                  {(cit.relevance_score * 100).toFixed(0)}%
+                                </span>
+                                <span>Certified PDF</span>
+                                <ArrowUpRight className="h-3 w-3" />
+                              </div>
+                            </a>
+                          );
+                        })}
                       </div>
                     </div>
+                  )}
+
+                  {/* Retrieved Chunks & Hybrid RRF Diagnostics */}
+                  {msg.role === "bot" && msg.retrieved_chunks && msg.retrieved_chunks.length > 0 && (
+                    <details className="mt-2.5 text-[10px] bg-slate-50 border border-slate-200 rounded-lg p-2">
+                      <summary className="cursor-pointer font-bold text-slate-600 hover:text-slate-900 select-none flex items-center justify-between">
+                        <span>Inspect Retrieved Evidence ({msg.retrieved_chunks.length} chunks • {msg.retrieval_mode || "hybrid"}{msg.abstained ? " • ABSTAINED" : ""})</span>
+                        {typeof msg.confidence === "number" && (
+                          <span className="font-mono text-slate-500">conf={msg.confidence.toFixed(2)}</span>
+                        )}
+                      </summary>
+                      <div className="mt-2 space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                        {msg.retrieved_chunks.map((ch: any, chIdx: number) => (
+                          <div key={ch.chunk_id || chIdx} className="bg-white border border-slate-200 rounded p-2 text-[10px]">
+                            <div className="flex items-center justify-between gap-2 font-bold text-slate-800">
+                              <span className="truncate">[E{chIdx + 1}] {ch.title}</span>
+                              <span className="font-mono text-[9px] text-blue-700 shrink-0">
+                                rrf={ch.rrf_score} | cos={ch.dense_score ?? "—"} | bm25={ch.bm25_score ?? "—"}
+                              </span>
+                            </div>
+                            <div className="text-[9px] font-mono text-slate-500 mt-0.5">
+                              {ch.section_title} • chars {ch.char_start}–{ch.char_end}
+                            </div>
+                            <p className="text-slate-600 mt-1 line-clamp-2">{ch.excerpt}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
                   )}
                 </div>
               </div>

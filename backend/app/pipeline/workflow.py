@@ -15,12 +15,13 @@ from app.pipeline.state import PipelineState, ClassificationOutput, ImpactNoteOu
 
 logger = logging.getLogger(__name__)
 
-# Initialize LLM with Gemini
-llm = ChatGoogleGenerativeAI(
-    model=settings.gemini_model,
-    google_api_key=settings.gemini_api_key or "dummy",
-    temperature=0.1
-)
+# Dynamic LLM helper so runtime key updates via /api/v1/config/gemini-save take effect immediately
+def get_llm() -> ChatGoogleGenerativeAI:
+    return ChatGoogleGenerativeAI(
+        model=settings.gemini_model,
+        google_api_key=settings.gemini_api_key or "dummy",
+        temperature=0.1,
+    )
 
 async def classify_document(state: PipelineState) -> Dict[str, Any]:
     """Node: Classifies the document and assigns relevance score."""
@@ -46,7 +47,7 @@ Content (First 4000 chars):
     ]
     
     try:
-        classifier = llm.with_structured_output(ClassificationOutput)
+        classifier = get_llm().with_structured_output(ClassificationOutput)
         result: ClassificationOutput = await classifier.ainvoke(messages)
         return {"classification": result}
     except Exception as e:
@@ -95,7 +96,7 @@ Content (First 8000 chars):
     ]
     
     try:
-        note_generator = llm.with_structured_output(ImpactNoteOutput)
+        note_generator = get_llm().with_structured_output(ImpactNoteOutput)
         result: ImpactNoteOutput = await note_generator.ainvoke(messages)
         return {"impact_note": result}
     except Exception as e:

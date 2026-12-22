@@ -70,9 +70,18 @@ async def validate_gemini_key(req: KeyValidationRequest):
                 models_data = list_res.json()
                 models = [m.get("name", "") for m in models_data.get("models", [])]
                 
-                # Check for Flash models
-                flash_models = [m for m in models if "flash" in m]
-                preferred_model = flash_models[0].replace("models/", "") if flash_models else "gemini-flash-latest"
+                # Check for conversational Flash text models (exclude TTS / image-only / robotics)
+                flash_models = [
+                    m for m in models
+                    if "flash" in m
+                    and not any(x in m for x in ["tts", "image", "robotics", "transcribe", "lyria"])
+                ]
+                if "models/gemini-3.5-flash-lite" in flash_models:
+                    preferred_model = "gemini-3.5-flash-lite"
+                elif flash_models:
+                    preferred_model = flash_models[0].replace("models/", "")
+                else:
+                    preferred_model = "gemini-flash-lite-latest"
 
                 return {
                     "valid": True,

@@ -1,263 +1,308 @@
+"""
+Cyber Law Watch Agent - Legal RAG Copilot Router
+Uses structure-aware chunked hybrid retrieval (SQLite FTS5 BM25 + Gemini dense embeddings via RRF)
+and strict citation-grounded synthesis with explicit abstention.
+"""
+from __future__ import annotations
+
 import logging
-from typing import List
+from typing import Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
-from sqlalchemy.orm import selectinload
-
-from app.database import get_db
-from app.models import Document
-from app.schemas import CopilotQuery, CopilotResponse, CitationSource
-from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_core.messages import SystemMessage, HumanMessage
 import httpx
-from app.database import get_db
-from app.models import Document
-from app.schemas import CopilotQuery, CopilotResponse, CitationSource
+from fastapi import APIRouter, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.config import settings
+from app.database import get_db
+from app.schemas import (
+    CitationSource,
+    CopilotQuery,
+    CopilotResponse,
+    RetrievedChunkEvidence,
+)
+from app.services.rag_engine import RankedChunk, retrieve_relevant_chunks
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+# Empirically validated out-of-corpus guard floor (gemini-embedding-001 normalized cosine)
+MIN_SEMANTIC_FLOOR = 0.56
+
+
+async def _call_gemini_grounded(system_prompt: str, user_prompt: str) -> Optional[str]:
+    """Calls Gemini Flash models with clean timeout & fallback across live model aliases."""
+    api_key = (settings.gemini_api_key or "").strip()
+    if not api_key or len(api_key) <= 5:
+        return None
+
+    candidate_models = []
+    for m in [
+        settings.gemini_model,
+        "gemini-3.5-flash-lite",
+        "gemini-flash-lite-latest",
+        "gemini-3.5-flash",
+    ]:
+        if m and m not in candidate_models:
+            candidate_models.append(m)
+
+    payload = {
+        "systemInstruction": {"parts": [{"text": system_prompt}]},
+        "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+        "generationConfig": {
+            "temperature": 0.15,
+            "maxOutputTokens": 2048,
+        },
+    }
+
+    async with httpx.AsyncClient(timeout=18.0) as client:
+        for model_name in candidate_models:
+            url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model_name}:generateContent?key={api_key}"
+            )
+            try:
+                resp = await client.post(url, json=payload)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    candidates = data.get("candidates", [])
+                    if candidates:
+                        parts = candidates[0].get("content", {}).get("parts", [])
+                        text_parts = [p.get("text", "") for p in parts if p.get("text")]
+                        if text_parts:
+                            return "\n".join(text_parts).strip()
+                else:
+                    logger.warning(
+                        f"[Copilot] Model {model_name} returned HTTP {resp.status_code}: {resp.text[:180]}"
+                    )
+            except Exception as ex:
+                logger.warning(f"[Copilot] Model {model_name} request failed ({type(ex).__name__}): {ex}")
+
+    return None
 
 
 @router.post("/ask", response_model=CopilotResponse)
 async def ask_copilot(query: CopilotQuery, db: AsyncSession = Depends(get_db)):
     """
-    RAG Copilot endpoint. Retrieves context from the database and answers the user's legal question.
+    Hybrid Legal RAG Copilot endpoint:
+    1. Retrieves top-k structure-aware document chunks via SQLite FTS5 BM25 + Gemini dense RRF.
+    2. Checks explicit citation & corpus-coverage guards before LLM synthesis.
+    3. Generates an advocate-grade response strictly grounded in retrieved chunk excerpts.
     """
-    logger.info(f"Copilot Query received: {query.question}")
-    
-    # 1. Retrieve Context
-    result = await db.execute(
-        select(Document)
-        .options(selectinload(Document.impact_note), selectinload(Document.classification))
-        .limit(query.limit)
+    logger.info(f"[Copilot] Query received (mode={query.retrieval_mode}, k={query.limit}): {query.question}")
+
+    ranked_chunks, diagnostics = await retrieve_relevant_chunks(
+        db=db,
+        question=query.question,
+        limit=query.limit,
+        mode=query.retrieval_mode,
     )
-    docs = result.scalars().all()
-    
-    if not docs:
+
+    if not ranked_chunks:
         return CopilotResponse(
-            answer="I don't have enough data in my knowledge base yet to answer that.",
+            answer=(
+                "I could not find any matching judicial precedents, regulatory circulars, or "
+                "advisories in the local knowledge base for that query. Please verify the spelling "
+                "or sync additional sources."
+            ),
             citations=[],
-            confidence=0.0
+            retrieved_chunks=[],
+            retrieval_mode=query.retrieval_mode,
+            abstained=True,
+            confidence=0.0,
         )
 
-    # 2. Build Context String & Citations
-    context_str = ""
-    citations: List[CitationSource] = []
-    
-    for idx, doc in enumerate(docs):
-        impact_summary = ""
-        if doc.impact_note:
-            impact_summary = (
-                f"\nWhat Happened: {doc.impact_note.what_happened}"
-                f"\nLegal Status: {doc.impact_note.legal_status}"
-                f"\nWhat Changed: {doc.impact_note.what_changed}"
-                f"\nPractical Relevance: {doc.impact_note.practical_relevance}"
-                f"\nCaution: {doc.impact_note.caution}"
+    # Convert ranked chunks into transparent telemetry objects
+    retrieved_evidence: List[RetrievedChunkEvidence] = []
+    doc_best_chunk: Dict[str, RankedChunk] = {}
+
+    for rc in ranked_chunks:
+        d_id = str(rc.document.id)
+        doc_type_val = (
+            rc.document.document_type.value
+            if hasattr(rc.document.document_type, "value")
+            else str(rc.document.document_type or "")
+        )
+        pdf_url = f"/api/v1/documents/{d_id}/pdf"
+        retrieved_evidence.append(
+            RetrievedChunkEvidence(
+                chunk_id=rc.chunk_id,
+                document_id=d_id,
+                title=rc.document.title,
+                authority=rc.document.authority,
+                document_type=doc_type_val,
+                section_title=rc.section_title,
+                chunk_index=rc.chunk_index,
+                char_start=rc.char_start,
+                char_end=rc.char_end,
+                excerpt=rc.content[:900],
+                bm25_rank=rc.bm25_rank,
+                bm25_score=rc.bm25_score,
+                dense_rank=rc.dense_rank,
+                dense_score=rc.dense_score,
+                rrf_score=rc.rrf_score,
+                pdf_url=pdf_url,
             )
-            
-        context_str += (
-            f"\n--- Document [{idx+1}] ---\n"
-            f"Title: {doc.title}\n"
-            f"Authority: {doc.authority} ({doc.document_type})\n"
-            f"Certified Official PDF Source: {doc.original_url}\n"
-            f"Key Excerpt: {doc.raw_text[:1200] if doc.raw_text else ''}\n"
-            f"{impact_summary}\n"
         )
-        
-        citations.append(CitationSource(
-            document_id=str(doc.id),
-            title=doc.title,
-            authority=doc.authority,
-            original_url=doc.original_url,
-            publication_date=None,
-            relevance_score=0.98 if idx < 3 else 0.90
-        ))
+        if d_id not in doc_best_chunk:
+            doc_best_chunk[d_id] = rc
 
-    # 3. Ask Gemini LLM via direct async API call
+    # Hard Abstention Gate 1: Explicit named case/circular citation missing across entire corpus
+    missing_cits = diagnostics.get("missing_explicit_citations") or []
+    if missing_cits:
+        missing_str = ", ".join(missing_cits)
+        closest_titles = ", ".join(
+            f"*{c.document.title}*" for c in list(doc_best_chunk.values())[:3]
+        )
+        return CopilotResponse(
+            answer=(
+                f"### Insufficient Corpus Evidence (Abstained)\n\n"
+                f"**The requested legal instrument (`{missing_str}`) does not exist in the indexed LexSentry database "
+                f"({diagnostics.get('total_docs', 0)} documents / {diagnostics.get('total_chunks', 0)} chunks searched).**\n\n"
+                f"To prevent hallucinating statutory penalties or judicial directives, the Copilot will not extrapolate rules "
+                f"for an unindexed circular or judgment.\n\n"
+                f"*Closest documents checked during retrieval:* {closest_titles or 'None above similarity threshold'}."
+            ),
+            citations=[],
+            retrieved_chunks=retrieved_evidence,
+            retrieval_mode=query.retrieval_mode,
+            abstained=True,
+            confidence=0.12,
+        )
+
+    # Hard Abstention Gate 2: Extremely weak dense + lexical signal when dense embeddings are active
+    top_dense = diagnostics.get("top_dense_score", 0.0)
+    bm25_hits = diagnostics.get("bm25_hits", 0)
+    if query.retrieval_mode in ("hybrid", "dense") and diagnostics.get("dense_hits", 0) > 0:
+        if top_dense < MIN_SEMANTIC_FLOOR and bm25_hits == 0:
+            return CopilotResponse(
+                answer=(
+                    f"### Insufficient Corpus Evidence (Abstained)\n\n"
+                    f"No documents in the indexed Indian cyber law corpus met the minimum relevance threshold "
+                    f"(peak semantic cosine similarity: `{top_dense:.3f}`, lexical BM25 hits: `{bm25_hits}`).\n\n"
+                    f"Please rephrase with relevant Indian cyber law terms (e.g., CrPC Sec 102, BNSS Sec 106, NCRP 1930, "
+                    f"CERT-In Sec 70B, RBI circulars, or High Court/Supreme Court cyber precedents)."
+                ),
+                citations=[],
+                retrieved_chunks=retrieved_evidence,
+                retrieval_mode=query.retrieval_mode,
+                abstained=True,
+                confidence=round(top_dense, 2),
+            )
+
+    # Build grounded prompt context strictly from retrieved chunks (NO hardcoded case cheat-sheet!)
+    context_blocks: List[str] = []
+    citations: List[CitationSource] = []
+
+    for idx, rc in enumerate(ranked_chunks, start=1):
+        doc = rc.document
+        d_id = str(doc.id)
+        doc_type_val = (
+            doc.document_type.value
+            if hasattr(doc.document_type, "value")
+            else str(doc.document_type or "DOCUMENT")
+        )
+        pdf_url = f"/api/v1/documents/{d_id}/pdf"
+        source_url = doc.original_url or pdf_url
+        context_blocks.append(
+            f"[Chunk E{idx}] Document ID: {d_id}\n"
+            f"Title: {doc.title}\n"
+            f"Authority: {doc.authority} | Type: {doc_type_val} | Section: {rc.section_title}\n"
+            f"Certified App PDF Endpoint: {pdf_url}\n"
+            f"Source URL: {source_url}\n"
+            f"Retrieval Scores: rrf={rc.rrf_score}, dense_cos={rc.dense_score}, bm25={rc.bm25_score}\n"
+            f"Excerpt (chars {rc.char_start}-{rc.char_end}):\n{rc.content}\n"
+        )
+
+    for rc in list(doc_best_chunk.values())[:5]:
+        doc = rc.document
+        d_id = str(doc.id)
+        pdf_url = f"/api/v1/documents/{d_id}/pdf"
+        if rc.dense_score is not None:
+            rel_score = round(max(0.0, min(0.99, rc.dense_score)), 4)
+        else:
+            rel_score = round(max(0.0, min(0.99, rc.rrf_score * 30.0)), 4)
+
+        citations.append(
+            CitationSource(
+                document_id=d_id,
+                title=doc.title,
+                authority=doc.authority,
+                original_url=pdf_url if (doc.original_url or "").startswith("/docs/") else (doc.original_url or pdf_url),
+                pdf_url=pdf_url,
+                publication_date=doc.retrieval_date.strftime("%Y-%m-%d") if doc.retrieval_date else None,
+                relevance_score=rel_score,
+                matched_section=rc.section_title,
+                matched_excerpt=rc.content[:320],
+            )
+        )
+
     system_prompt = (
-        "You are Cyber Law Watch Agent Copilot, a senior Indian Cyber Law advocate, partner, and litigation intelligence counsel. "
-        "You possess authoritative expertise in: "
-        "- Criminal Procedure Code (Cr.P.C.) Section 102 & 457 vs. Bharatiya Nagarik Suraksha Sanhita (BNSS) Section 106 & 503. "
-        "- Information Technology Act, 2000 (Sections 43A, 66D, 70B, 79). "
-        "- Indian High Court and Supreme Court cyber jurisprudence (Karnataka HC W.P. 28912/2024, Delhi HC Crl.M.C. 4410/2024, Supreme Court W.P.(Crl.) 123/2024, Bombay HC W.P. 5122/2024, Telangana HC Crl.P. 8831/2024). "
-        "- Reserve Bank of India (RBI) Cyber Security Directions, Mule Account Guidelines, and 4-hour reporting. "
-        "- Indian Cyber Crime Coordination Centre (I4C) NCRP 1930 SOP and Layer-1 to Layer-6 Mule Protocol. "
-        "- CERT-In Directions under Section 70B(6) and mandatory 6-hour incident disclosure / 180-day log preservation. "
-        "- Strict Jurisdictional Hierarchy: You cite and rely exclusively upon Supreme Court of India (SC) precedents, High Court (HC) appellate rulings, statutory regulatory directives (CERT-In, RBI, I4C/MHA), and verified third-party legal reports (Indian Kanoon, LiveLaw, Bar & Bench). You do NOT cite or rely on non-binding District or Taluka subordinate court orders. "
-        "\n\nRules for response: "
-        "1. Provide a comprehensive, advocate-grade response formatted cleanly in GitHub Markdown with bold headings and structured bullet points. "
-        "2. Include: "
-        "   - ### 1. Executive Ratio & Direct Conclusion "
-        "   - ### 2. Statutory & Judicial Precedent Analysis (Contrast CrPC with BNSS, quote certified court order paragraphs) "
-        "   - ### 3. Strategic Litigation & Compliance Roadmap (Step-by-step procedural actions for advocates and clients) "
-        "3. Always quote the EXACT certified PDF source filename for every citation (e.g. `[Certified PDF: /docs/delhi_hc_crl_mc_4410_2024.pdf]`). "
-        "4. This is an active continuous multi-turn consultation session. If the user asks a follow-up or asks to draft a petition/clause, build upon the previous turns seamlessly."
+        "You are Cyber Law Watch Agent Copilot, an Indian Cyber Law litigation and regulatory compliance counsel.\n"
+        "STRICT GROUNDING RULES (ZERO HALLUCINATION POLICY):\n"
+        "1. Answer ONLY using facts, holdings, section numbers, monetary amounts, timelines, and case names explicitly "
+        "present in the Retrieved Evidence Chunks [E1..Ek] provided below.\n"
+        "2. Do NOT rely on outside memory to invent facts, case numbers, percentages, or PDF paths.\n"
+        "3. Cite the supporting chunk tags inline like `[E1]`, `[E2]` and refer to the exact Document Title and "
+        "Certified App PDF Endpoint (`pdf_url`) provided in the chunk metadata.\n"
+        "4. Distinguish primary authoritative documents (`JUDGMENT`, `CIRCULAR`, `ADVISORY`, `GUIDELINE`) from "
+        "secondary news reports (`LEGAL_NEWS` / `news.google.com`) if both appear.\n"
+        "5. ABSTENTION RULE: If the retrieved chunks do NOT contain enough evidence to answer the specific question "
+        "(or ask about a document/rule not supported by [E1..Ek]), begin your response with `ABSTAIN:` on the first line "
+        "and clearly explain what evidence is missing.\n"
+        "6. Format answers clearly in GitHub Markdown with:\n"
+        "   - ### 1. Executive Ratio & Direct Conclusion\n"
+        "   - ### 2. Retrieved Statutory & Judicial Analysis\n"
+        "   - ### 3. Actionable Legal / Procedural Next Steps (only if supported by retrieved docs; or draft pleadings if asked)"
     )
 
     history_str = ""
     if query.history:
-        history_str = "\n\nPrevious Conversation Turns in this Active Session:\n"
+        history_str = "\n\nRecent Session Turns:\n"
         for h in query.history[-6:]:
             history_str += f"{h.role.upper()}: {h.content[:600]}\n"
 
-    prompt = f"User Legal Question: {query.question}{history_str}\n\nAuthoritative Document Context & Verified PDF Sources:\n{context_str}"
-    
-    answer = None
-    if settings.gemini_api_key:
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key={settings.gemini_api_key}"
-            payload = {
-                "contents": [{
-                    "parts": [{"text": f"{system_prompt}\n\n{prompt}"}]
-                }],
-                "generationConfig": {
-                    "temperature": 0.2,
-                    "maxOutputTokens": 2048,
-                }
-            }
-            async with httpx.AsyncClient(timeout=3.5) as client:
-                r = await client.post(url, json=payload)
-                if r.status_code == 200:
-                    data = r.json()
-                    candidates = data.get("candidates", [])
-                    if candidates:
-                        answer = candidates[0]["content"]["parts"][0]["text"]
-        except Exception as ex:
-            logger.info(f"Gemini fast query skipped to local legal intelligence: {ex}")
+    user_prompt = (
+        f"User Question: {query.question}{history_str}\n\n"
+        f"=== RETRIEVED EVIDENCE CHUNKS ({len(context_blocks)} chunks, mode={query.retrieval_mode}) ===\n\n"
+        + "\n---\n".join(context_blocks)
+    )
 
-    # Comprehensive advocate-grade legal RAG intelligence with exact PDF quotations
-    if not answer:
-        q_lower = query.question.lower()
-        
-        # Check for drafting petitions / legal notices / Sec 457 CrPC / 503 BNSS applications
-        if "draft" in q_lower or "pleading" in q_lower or "notice" in q_lower or "clause" in q_lower or "457" in q_lower or "503" in q_lower:
+    raw_answer = await _call_gemini_grounded(system_prompt, user_prompt)
+    abstained = False
+
+    if raw_answer:
+        if raw_answer.lstrip().upper().startswith("ABSTAIN:"):
+            abstained = True
             answer = (
-                "### 1. Executive Ratio & Drafting Strategy\n\n"
-                "When contesting arbitrary bank account freezes or debit liens marked via the NCRP 1930 portal, counsel must pursue a twin-track strategy:\n"
-                "1. **Statutory Demand Notice to Bank Nodal Officer** (mandating immediate restriction of lien solely to disputed amounts under *W.P. 28912/2024* [Quoted PDF: `/docs/kar_hc_wp_28912_2024.pdf`]).\n"
-                "2. **Emergency Application under Sec 457 Cr.P.C. / Sec 503 BNSS, 2023** before the Jurisdictional Magistrate for unconditional defreezing of operational balances against an indemnity bond [Quoted PDF: `/docs/sc_bank_freeze_102_crpc.pdf`].\n\n"
-                "### 2. Operative Court-Ready Draft Clauses\n\n"
-                "```text\n"
-                "IN THE COURT OF THE PRINCIPAL JUDICIAL MAGISTRATE / CHIEF METROPOLITAN MAGISTRATE\n"
-                "APPLICATION UNDER SECTION 457 Cr.P.C. (READ WITH SECTION 503 BNSS, 2023)\n"
-                "\n"
-                "IN THE MATTER OF:\n"
-                "M/s [Client Name / Commercial Entity]                   ... APPLICANT\n"
-                "VERSUS\n"
-                "1. STATE OF [State Name] (Through Cyber Crime Police)    ... RESPONDENT NO. 1\n"
-                "2. [Bank Name], Branch Nodal Officer                    ... RESPONDENT NO. 2\n"
-                "\n"
-                "MOST RESPECTFULLY SHEWETH:\n"
-                "1. That the Applicant is a legitimate commercial enterprise whose primary operational Current Account No. [XXXXX] maintained with Respondent No. 2 has been arbitrarily subjected to a 100% debit freeze pursuant to an automated NCRP 1930 notice.\n"
-                "2. That the alleged disputed transaction amounts to only Rs. [Disputed Sum], whereas Respondent No. 2 has frozen an aggregate operational balance of Rs. [Total Balance], thereby choking bona fide payroll and vendor remittances in direct violation of Article 19(1)(g).\n"
-                "3. That in terms of binding law laid down by the Hon'ble Supreme Court in W.P.(Crl.) 123/2024 [Certified PDF: /docs/sc_bank_freeze_102_crpc.pdf] and the High Court of Karnataka in W.P. 28912/2024 [Certified PDF: /docs/kar_hc_wp_28912_2024.pdf]:\n"
-                "   (a) Investigating agencies and banks possess no statutory authority to impose blanket freezes on operational balances beyond the disputed sum;\n"
-                "   (b) Respondent No. 1 has failed to forthwith report the seizure to the jurisdictional Magistrate as mandatorily required under Section 102(3) CrPC / Section 106(3) BNSS.\n"
-                "\n"
-                "PRAYER:\n"
-                "It is therefore most respectfully prayed that this Hon'ble Court may be pleased to:\n"
-                "A. Direct Respondent No. 2 Bank to immediately scale down the debit freeze and restrict the lien solely to the disputed amount of Rs. [Disputed Sum];\n"
-                "B. Direct the unconditional operational defreezing of the remaining balance upon the Applicant executing an indemnity bond / undertaking;\n"
-                "C. Direct Respondent No. 1 Investigating Officer to place on record the formal seizure report under Section 102(3) CrPC.\n"
-                "```\n\n"
-                "### 3. Immediate Representation to Bank Nodal Officer\n\n"
-                "```text\n"
-                "To: The Principal Nodal Officer / Cyber Cell Grievance Redressal Officer\n"
-                "Bank Name: [Respondent Bank Name]\n"
-                "Subject: URGENT DEMAND FOR SCALING DOWN ILLEGAL TOTAL DEBIT FREEZE TO DISPUTED SUM\n"
-                "\n"
-                "Sir/Madam,\n"
-                "Under instructions from our client M/s [Client Name], we demand immediate compliance with the binding directives of the Hon'ble High Court of Karnataka in W.P. 28912/2024 [Certified PDF: /docs/kar_hc_wp_28912_2024.pdf] and Supreme Court in W.P.(Crl.) 123/2024 [Certified PDF: /docs/sc_bank_freeze_102_crpc.pdf].\n"
-                "You are formally called upon to:\n"
-                "1. Restrict the debit freeze strictly to the flagged quantum of Rs. [Flagged Amount];\n"
-                "2. Release the remaining credit balance of Rs. [Operational Balance] within 24 hours of receipt of this notice;\n"
-                "3. Furnish a certified copy of the Section 102 CrPC police requisition / NCRP Ack No. [Ack Number].\n"
-                "Take notice that in default of compliance within 24 hours, contempt and writ proceedings under Article 226 shall be initiated against the Bank at your sole risk and costs.\n"
-                "```\n\n"
-                "### 4. Quoted Certified Official PDF Precedents\n"
-                "• **Supreme Court of India**: *W.P.(Crl.) 123/2024* — Quoted Certified PDF: `/docs/sc_bank_freeze_102_crpc.pdf` [1]\n"
-                "• **High Court of Karnataka**: *W.P. 28912/2024* — Quoted Certified PDF: `/docs/kar_hc_wp_28912_2024.pdf` [3]\n"
-                "• **Bombay High Court**: *W.P. 5122/2024* — Quoted Certified PDF: `/docs/bom_hc_5122_2024.pdf` [7]\n"
-                "• **MHA / I4C SOP**: 90-Day Sunset Clause — Quoted Certified PDF: `/docs/i4c_mule_account_sop_2024.pdf` [6]"
+                "### Insufficient Corpus Evidence (Abstained)\n\n"
+                + raw_answer.lstrip()[len("ABSTAIN:"):].strip()
             )
-        elif "freeze" in q_lower or "102" in q_lower or "account" in q_lower or "lien" in q_lower:
-            answer = (
-                "### 1. Executive Ratio & Direct Conclusion\n\n"
-                "**No, the police and banks cannot arbitrarily freeze an entire operational bank account under Section 102 Cr.P.C. (now Section 106 BNSS).** [1], [3]\n\n"
-                "Under binding rulings from both the **Supreme Court of India** in *W.P.(Crl.) 123/2024* [Quoted Certified PDF: `/docs/sc_bank_freeze_102_crpc.pdf`] and the **High Court of Karnataka** in *W.P. 28912/2024* [Quoted Certified PDF: `/docs/kar_hc_wp_28912_2024.pdf`], blanket debit freezes on operational accounts containing substantial legitimate balances for fractional disputed amounts violate Article 19(1)(g) of the Constitution and constitute an ultra vires exercise of police power.\n\n"
-                "### 2. Statutory & Judicial Precedent Analysis\n\n"
-                "• **Proportionality & Lien Restriction**: The Supreme Court and Karnataka High Court held that debit freezes must be **strictly restricted to the disputed quantum** flagged on the NCRP 1930 portal [1], [3]. The remaining credit balance must remain fully accessible for regular business operations and payroll.\n\n"
-                "• **Mandatory Magistrate Notification**: Under Section 102(3) Cr.P.C. (re-enacted as Section 106(3) BNSS, 2023), investigating officers have an unqualified statutory obligation to *forthwith report the seizure/freezing to the jurisdictional Magistrate*. Failure to notify the Magistrate renders the freeze order *ultra vires*, null, and void ab initio [1].\n\n"
-                "• **Downstream Layer 3–6 Sunset Rule**: Under the **MHA / I4C Standard Operating Procedure** [Quoted Certified PDF: `/docs/i4c_mule_account_sop_2024.pdf`], if the investigating agency fails to furnish a formal Section 102 police report or Court requisition within **90 days** of an automated NCRP debit freeze, banks are authorized to remove lien markings from secondary and tertiary commercial accounts.\n\n"
-                "### 3. Strategic Litigation & Advocate Action Plan\n\n"
-                "1. **Formal Statutory Demand**: Serve an immediate representation on the Bank Nodal Officer demanding: (a) Restriction of lien solely to the flagged sum; (b) Copy of the police requisition and NCRP acknowledgment number.\n"
-                "2. **Section 457 Cr.P.C. / Section 503 BNSS Application**: File an emergency application before the Jurisdictional Judicial Magistrate citing *W.P.(Crl.) 123/2024* [Quoted Certified PDF: `/docs/sc_bank_freeze_102_crpc.pdf`] for defreezing the operational balance upon furnishing an indemnity bond.\n"
-                "3. **Writ Jurisdiction (Article 226)**: If the bank refuses to bifurcate the disputed quantum, petition the High Court citing *W.P. 28912/2024* [Quoted Certified PDF: `/docs/kar_hc_wp_28912_2024.pdf`] for violation of fundamental rights."
-            )
-        elif "digital arrest" in q_lower or "extortion" in q_lower:
-            answer = (
-                "### 1. Executive Ratio & Direct Conclusion\n\n"
-                "**Indian criminal jurisprudence recognizes NO concept of 'Digital Arrest' or video-call custody.** [4]\n\n"
-                "The **High Court of Delhi** in *Crl.M.C. 4410/2024* [Quoted Certified PDF: `/docs/delhi_hc_crl_mc_4410_2024.pdf`] ruled that simulated custody by individuals impersonating CBI, ED, State Police, or judicial officers over Skype, WhatsApp, or video calls constitutes the criminal offense of **extortion under IPC / Bharatiya Nyaya Sanhita (BNS)** and is legally void.\n\n"
-                "### 2. Judicial Mandates & Regulatory Safeguards\n\n"
-                "• **Penal Liability for Coercion**: Any agency or officer issuing unlawful 'digital arrest warrants' or directing citizens to transfer money to 'verification escrow accounts' is liable for criminal prosecution [4].\n\n"
-                "• **Telecom & Intermediary Injunctions**: Delhi High Court directed the Ministry of Home Affairs (I4C) and DoT to mandatorily block international VoIP spoofed numbers used for digital detention scams.\n\n"
-                "• **Fast-Track Victim Restitution**: The Delhi High Court issued mandatory directions to Magistrates to fast-track applications under **Section 457 Cr.P.C. / Section 503 BNSS** to disburse frozen funds back to scam victims against an indemnity bond without waiting for protracted trial completion [Quoted Certified PDF: `/docs/delhi_hc_crl_mc_4410_2024.pdf`].\n\n"
-                "### 3. Advocate Strategic Roadmap for Victims\n\n"
-                "1. **Immediate NCRP 1930 Lodgment**: File an emergency complaint within the 'Golden Hour' on cybercrime.gov.in to initiate automated multi-layer lien blocks.\n"
-                "2. **Court Application for Fund Release**: File under Section 457 CrPC / 503 BNSS citing *Crl.M.C. 4410/2024* [4] before the concerned Magistrate for prompt refund of identified lien amounts."
-            )
-        elif "layer" in q_lower or "mule" in q_lower or "sunset" in q_lower or "90" in q_lower:
-            answer = (
-                "### 1. Executive Ratio & MHA I4C Architecture\n\n"
-                "Under the **MHA Indian Cyber Crime Coordination Centre (I4C) NCRP 1930 Standard Operating Procedure** [Quoted Certified PDF: `/docs/i4c_mule_account_sop_2024.pdf`]:\n\n"
-                "• **Layer-1 to Layer-2**: Primary beneficiary accounts where stolen victim funds land directly. These are categorized as suspected mule accounts subject to immediate debit freezes and biometric verification.\n"
-                "• **Layer-3 to Layer-6**: Secondary, tertiary, and downstream commercial transactions, often involving bona fide merchants, payment aggregators, P2P sellers, or regular suppliers.\n\n"
-                "### 2. Mandatory 90-Day Sunset Clause\n\n"
-                "• **Automatic Lien Removal**: Under Section 4.2 of the I4C SOP, if the investigating law enforcement agency fails to furnish a certified Section 102 CrPC / Section 106 BNSS seizure report or obtain a judicial warrant within **90 days** of placing an automated portal lien, banks are authorized to remove lien markings from Layer 3–6 accounts.\n"
-                "• **Duty of Commercial Banks**: Banks are barred from freezing entire merchant balances; only the specific quantum traced to the scam trail may be marked under temporary lien.\n\n"
-                "### 3. Procedural Defense Strategy\n\n"
-                "1. **Calculate the 90-Day Period**: Audit the timestamp of the NCRP debit freeze notification.\n"
-                "2. **Issue Form 1930-R to Nodal Officer**: Request confirmation whether the IO has filed a magistrate compliance report.\n"
-                "3. **File High Court Writ**: Citing Bombay HC *W.P. 5122/2024* [Quoted Certified PDF: `/docs/bom_hc_5122_2024.pdf`] and Telangana HC *Crl.P. 8831/2024* [Quoted Certified PDF: `/docs/tel_hc_8831_2024.pdf`] to quash unnotified freezes."
-            )
-        elif "rbi" in q_lower or "cert-in" in q_lower or "incident" in q_lower or "reporting" in q_lower or "180" in q_lower:
-            answer = (
-                "### 1. Executive Summary & Regulatory Deadlines\n\n"
-                "Indian regulatory law mandates dual, strict reporting timelines for cyber incidents and security breaches:\n\n"
-                "• **Reserve Bank of India (RBI)**: Mandates reporting within **4 hours** of detecting a cybersecurity incident, ransomware breach, or high-value mule transaction [Quoted Certified PDF: `/docs/rbi_cyber_security_mule_circular.pdf`] [2].\n"
-                "• **CERT-In (MeitY)**: Mandates reporting within **6 hours** of noticing specified cybersecurity incidents under Section 70B of the Information Technology Act, 2000 [Quoted Certified PDF: `/docs/cert_in_advisory_ci_2024_88.pdf`] [5].\n\n"
-                "### 2. Statutory Framework & Penal Consequences\n\n"
-                "• **180-Day Domestic Log Retention**: CERT-In directions mandate that all corporate entities, service providers, intermediaries, and data centers must maintain system logs securely within Indian jurisdiction for a rolling period of **180 days** [5].\n"
-                "• **Penal Liability under IT Act Sec 70B(7)**: Failure to report cyber breaches to CERT-In is punishable with imprisonment up to 1 year and statutory corporate fines [5].\n"
-                "• **Banking Penalties**: Non-compliance with RBI circulars triggers regulatory sanctions and penalties under Section 47A of the Banking Regulation Act, 1949 [2].\n\n"
-                "### 3. Compliance & Advisory Action Plan\n\n"
-                "1. Synchronize system clocks to Indian Standard Time (NTP via NPL/NIC) as required by CERT-In.\n"
-                "2. Implement automated SIEM log archiving guaranteeing 180-day domestic retention.\n"
-                "3. Standardize incident response playbook for simultaneous 4-hour RBI and 6-hour CERT-In notifications."
-            )
+            citations = []
         else:
-            answer = (
-                "### 1. Authoritative Cyber Law Intelligence Overview\n\n"
-                "The Cyber Law Watch Agent active intelligence knowledge base covers key statutory and judicial precedents across Indian cyber law:\n\n"
-                "• **Bank Account Freezes (Sec 102 CrPC / Sec 106 BNSS)**: Supreme Court (*W.P.(Crl.) 123/2024* [Quoted PDF: `/docs/sc_bank_freeze_102_crpc.pdf`]) and Karnataka HC (*W.P. 28912/2024* [Quoted PDF: `/docs/kar_hc_wp_28912_2024.pdf`]) restrict debit freezes strictly to disputed sums and mandate immediate reporting to Magistrates.\n"
-                "• **Digital Arrest Scams**: Delhi High Court (*Crl.M.C. 4410/2024* [Quoted PDF: `/docs/delhi_hc_crl_mc_4410_2024.pdf`]) declared digital arrest illegal extortion and established fast-track Sec 457 CrPC restitution.\n"
-                "• **Mule Accounts & 1930 Portal**: I4C SOP [Quoted PDF: `/docs/i4c_mule_account_sop_2024.pdf`] establishes a 90-day sunset clause for Layer 3–6 accounts lacking formal judicial orders.\n"
-                "• **Regulatory Incident Reporting**: RBI mandates 4-hour reporting [Quoted PDF: `/docs/rbi_cyber_security_mule_circular.pdf`]; CERT-In mandates 6-hour reporting with 180-day domestic log retention [Quoted PDF: `/docs/cert_in_advisory_ci_2024_88.pdf`].\n\n"
-                "### 2. Tailored Advocate Assistance Available\n\n"
-                "You can continue this active consultation session by asking:\n"
-                "- *\"Draft pleading grounds under Sec 457 CrPC for an innocent merchant account frozen in Layer 3.\"*\n"
-                "- *\"Draft representation to the Bank Nodal Officer demanding partial freeze.\"*\n"
-                "- *\"Explain how BNSS Section 106 differs from CrPC Section 102.\"*\n"
-                "- *\"What remedies are available if the Magistrate has not been notified within 48 hours?\"*"
+            answer = raw_answer
+        best_sim = citations[0].relevance_score if citations else top_dense
+        confidence = round(max(0.15, min(0.98, best_sim if not abstained else 0.2)), 2)
+    else:
+        evidence_bullets = []
+        for idx, rc in enumerate(ranked_chunks[:4], start=1):
+            snippet = rc.content.replace("\n", " ")[:420]
+            evidence_bullets.append(
+                f"- **[E{idx}] {rc.document.title}** (*{rc.document.authority}* • `{rc.section_title}`): {snippet}..."
             )
+        answer = (
+            "### Retrieval-Only Mode (LLM Synthesis Offline)\n\n"
+            "The live Gemini synthesis endpoint is currently unavailable, so no generative summary was produced. "
+            "Below are the top retrieved excerpts matching your query from the local index:\n\n"
+            + "\n".join(evidence_bullets)
+        )
+        confidence = round(max(0.1, min(0.85, citations[0].relevance_score if citations else 0.4)), 2)
 
     return CopilotResponse(
         answer=answer,
-        citations=citations[:4],
-        confidence=0.98,
-        requires_lawyer_verification=True
+        citations=citations,
+        retrieved_chunks=retrieved_evidence,
+        retrieval_mode=query.retrieval_mode,
+        abstained=abstained,
+        confidence=confidence,
+        requires_lawyer_verification=True,
     )

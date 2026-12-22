@@ -6,13 +6,14 @@ from datetime import datetime
 from sqlalchemy.future import select
 
 from app.database import AsyncSessionLocal
-from app.models import Document, Source, DocumentStatus, DocumentType
+from app.models import Document, Source, DocumentStatus, DocumentType, Classification, ImpactNote, RelevanceScore
 from app.scrapers.rbi import RBIScraper
 from app.scrapers.supreme_court import SupremeCourtScraper
 from app.scrapers.indian_kanoon import IndianKanoonScraper
 from app.scrapers.legal_news_rss import LegalNewsRSSScraper
 from app.pipeline.workflow import agent_pipeline
 from app.pipeline.state import PipelineState
+from app.services.rag_engine import index_documents
 
 logger = logging.getLogger(__name__)
 
@@ -111,21 +112,47 @@ async def run_ingestion_cycle():
                 impact_output = final_state.get("impact_note")
                 
                 if classification_output and not final_state.get("error"):
-                    # Here we would normally save the Classification and ImpactNote models
-                    # to their respective tables (classifications, impact_notes).
-                    # For MVP, we'll mark the document as successfully processed.
-                    new_doc.status = DocumentStatus.AI_PROCESSED
-                    new_doc.summary = f"AI Classified as {classification_output.relevance_score.value}"
+                    new_doc.status = DocumentStatus.PENDING_REVIEW
+                    new_doc.summary = (
+                        impact_output.what_happened
+                        if impact_output and getattr(impact_output, "what_happened", None)
+                        else f"AI Classified as {classification_output.relevance_score.value}"
+                    )
+                    cls_obj = Classification(
+                        id=uuid.uuid4(),
+                        document_id=new_doc.id,
+                        tags_json=[t.value if hasattr(t, "value") else str(t) for t in classification_output.tags],
+                        relevance_score=classification_output.relevance_score,
+                        confidence=classification_output.confidence,
+                        reasoning=classification_output.reasoning,
+                        requires_lawyer_review=classification_output.requires_lawyer_review,
+                    )
+                    session.add(cls_obj)
+                    if impact_output:
+                        imp_obj = ImpactNote(
+                            id=uuid.uuid4(),
+                            document_id=new_doc.id,
+                            what_happened=impact_output.what_happened,
+                            authority_detail=impact_output.authority_detail,
+                            legal_status=impact_output.legal_status,
+                            what_changed=impact_output.what_changed,
+                            practical_relevance=impact_output.practical_relevance,
+                            caution=impact_output.caution,
+                            flagged_for_review=impact_output.flagged_for_review,
+                            flag_reason=impact_output.flag_reason,
+                        )
+                        session.add(imp_obj)
                     await session.commit()
-                    logger.info(f"✅ Successfully processed & classified {doc_data.title}")
+                    await index_documents(session, [new_doc])
+                    logger.info(f"✅ Successfully processed, persisted & indexed {doc_data.title}")
                 else:
-                    new_doc.status = DocumentStatus.FAILED
+                    new_doc.status = DocumentStatus.DISCOVERED
                     new_doc.processing_error = final_state.get("error", "Unknown error")
                     await session.commit()
                     logger.error(f"❌ AI Pipeline failed for {doc_data.title}: {new_doc.processing_error}")
 
             except Exception as e:
-                new_doc.status = DocumentStatus.FAILED
+                new_doc.status = DocumentStatus.DISCOVERED
                 new_doc.processing_error = str(e)
                 await session.commit()
                 logger.error(f"❌ AI Pipeline crashed for {doc_data.title}: {e}")

@@ -210,8 +210,28 @@ class ChatMessageItem(BaseModel):
 
 class CopilotQuery(BaseModel):
     question: str
-    limit: int = Field(default=5, ge=1, le=20)
+    limit: int = Field(default=6, ge=1, le=20)
     history: Optional[List[ChatMessageItem]] = None
+    retrieval_mode: str = Field(default="hybrid", pattern="^(hybrid|dense|bm25)$")
+
+
+class RetrievedChunkEvidence(BaseModel):
+    chunk_id: str
+    document_id: str
+    title: str
+    authority: Optional[str] = None
+    document_type: Optional[str] = None
+    section_title: Optional[str] = None
+    chunk_index: int
+    char_start: int
+    char_end: int
+    excerpt: str
+    bm25_rank: Optional[int] = None
+    bm25_score: Optional[float] = None
+    dense_rank: Optional[int] = None
+    dense_score: Optional[float] = None
+    rrf_score: float = 0.0
+    pdf_url: str
 
 
 class CitationSource(BaseModel):
@@ -219,13 +239,19 @@ class CitationSource(BaseModel):
     title: str
     authority: Optional[str]
     original_url: str
+    pdf_url: Optional[str] = None
     publication_date: Optional[str]
     relevance_score: float
+    matched_section: Optional[str] = None
+    matched_excerpt: Optional[str] = None
 
 
 class CopilotResponse(BaseModel):
     answer: str
     citations: List[CitationSource]
+    retrieved_chunks: List[RetrievedChunkEvidence] = []
+    retrieval_mode: str = "hybrid"
+    abstained: bool = False
     confidence: float
     requires_lawyer_verification: bool = True
     disclaimer: str = (

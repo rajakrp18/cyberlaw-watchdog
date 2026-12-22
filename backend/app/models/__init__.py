@@ -17,6 +17,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Text,
     func,
@@ -150,6 +151,7 @@ class Document(Base):
     classification = relationship("Classification", back_populates="document", uselist=False, lazy="selectin")
     impact_note = relationship("ImpactNote", back_populates="document", uselist=False, lazy="selectin")
     reviews = relationship("LawyerReview", back_populates="document", lazy="selectin")
+    chunks = relationship("DocumentChunk", back_populates="document", cascade="all, delete-orphan", lazy="select")
     newer_version = relationship("Document", foreign_keys=[superseded_by_id], remote_side="Document.id")
 
 # ─────────────────────────────────────────────
@@ -223,3 +225,27 @@ class LawyerReview(Base):
     reviewed_at = Column(DateTime(timezone=True), server_default=func.now())
 
     document = relationship("Document", back_populates="reviews")
+
+
+# ─────────────────────────────────────────────
+# Document Chunks (RAG Indexing)
+# ─────────────────────────────────────────────
+class DocumentChunk(Base):
+    __tablename__ = "document_chunks"
+
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    document_id = Column(Uuid, ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True)
+
+    chunk_index = Column(Integer, nullable=False)
+    section_title = Column(String(255), nullable=True)
+    content = Column(Text, nullable=False)
+    char_start = Column(Integer, nullable=False, default=0)
+    char_end = Column(Integer, nullable=False, default=0)
+    token_estimate = Column(Integer, nullable=False, default=0)
+
+    embedding_blob = Column(LargeBinary, nullable=True)
+    embedding_model = Column(String(100), nullable=True)
+
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    document = relationship("Document", back_populates="chunks")

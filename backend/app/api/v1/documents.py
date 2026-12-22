@@ -23,6 +23,7 @@ from app.models import (
 from app.schemas import DocumentResponse, DocumentListResponse, ReviewCreate, ReviewResponse
 from app.scrapers.legal_news_rss import LegalNewsRSSScraper
 from app.services.pdf_generator import generate_certified_document_pdf, _generate_fallback_pdf
+from app.services.rag_engine import index_documents
 
 logger = logging.getLogger(__name__)
 
@@ -598,6 +599,7 @@ async def trigger_sync(db: AsyncSession = Depends(get_db)) -> Any:
 
     if newly_ingested:
         await db.commit()
+        await index_documents(db, newly_ingested)
 
     total = await db.scalar(select(func.count(Document.id))) or 0
     active_sources = await db.scalar(select(func.count(Source.id))) or 8
