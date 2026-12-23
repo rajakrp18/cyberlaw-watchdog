@@ -213,6 +213,7 @@ class CopilotQuery(BaseModel):
     limit: int = Field(default=6, ge=1, le=20)
     history: Optional[List[ChatMessageItem]] = None
     retrieval_mode: str = Field(default="hybrid", pattern="^(hybrid|dense|bm25)$")
+    focus_document_id: Optional[str] = None
 
 
 class RetrievedChunkEvidence(BaseModel):

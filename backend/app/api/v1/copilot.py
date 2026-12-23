@@ -50,13 +50,17 @@ async def ask_copilot(query: CopilotQuery, db: AsyncSession = Depends(get_db)):
     2. Checks explicit citation & corpus-coverage guards before LLM synthesis.
     3. Generates an advocate-grade response strictly grounded in retrieved chunk excerpts.
     """
-    logger.info(f"[Copilot] Query received (mode={query.retrieval_mode}, k={query.limit}): {query.question}")
+    logger.info(
+        f"[Copilot] Query received (mode={query.retrieval_mode}, k={query.limit}, "
+        f"focus={query.focus_document_id}): {query.question}"
+    )
 
     ranked_chunks, diagnostics = await retrieve_relevant_chunks(
         db=db,
         question=query.question,
         limit=query.limit,
         mode=query.retrieval_mode,
+        focus_document_id=query.focus_document_id,
     )
 
     if not ranked_chunks:
@@ -132,9 +136,14 @@ async def ask_copilot(query: CopilotQuery, db: AsyncSession = Depends(get_db)):
         )
 
     # Hard Abstention Gate 2: Extremely weak dense + lexical signal when dense embeddings are active
+    # (Skip when user explicitly dragged/pinned a specific case for inspection)
     top_dense = diagnostics.get("top_dense_score", 0.0)
     bm25_hits = diagnostics.get("bm25_hits", 0)
-    if query.retrieval_mode in ("hybrid", "dense") and diagnostics.get("dense_hits", 0) > 0:
+    if (
+        not diagnostics.get("focus_document_found")
+        and query.retrieval_mode in ("hybrid", "dense")
+        and diagnostics.get("dense_hits", 0) > 0
+    ):
         if top_dense < MIN_SEMANTIC_FLOOR and bm25_hits == 0:
             return CopilotResponse(
                 answer=(
@@ -198,16 +207,39 @@ async def ask_copilot(query: CopilotQuery, db: AsyncSession = Depends(get_db)):
             )
         )
 
+    focus_doc = ranked_chunks[0].document if diagnostics.get("focus_document_found") and ranked_chunks else None
+    focus_context_header = ""
+    if focus_doc is not None:
+        f_tags = ", ".join((focus_doc.classification.tags_json or [])) if focus_doc.classification else ""
+        f_prio = focus_doc.classification.relevance_score.value if focus_doc.classification else "UNSCORED"
+        f_happened = focus_doc.impact_note.what_happened if focus_doc.impact_note else ""
+        f_changed = focus_doc.impact_note.what_changed if focus_doc.impact_note else ""
+        focus_context_header = (
+            f"=== PINNED CASE INSTRUMENT (ATTACHED BY USER) ===\n"
+            f"Title: {focus_doc.title}\n"
+            f"Authority: {focus_doc.authority} | Type: {focus_doc.document_type.value if hasattr(focus_doc.document_type, 'value') else focus_doc.document_type} | Priority: {f_prio}\n"
+            f"Tags: {f_tags or 'N/A'}\n"
+            f"AI Summary: {f_happened}\n"
+            f"Key Legal Shift: {f_changed}\n\n"
+        )
+
+    focus_instruction = (
+        "\n7. FOCUSED CASE MODE: The user attached/pinned a specific document (`PINNED CASE`) plus related cross-corpus precedents. "
+        "First dissect what the attached document specifically establishes (and flag clearly if it is a secondary news/opinion article rather than a binding court order). "
+        "Second, synthesize how the retrieved High Court, Supreme Court, or regulatory precedents in `[E...]` strengthen, govern, or contrast with it, and conclude with concrete legal/litigation next steps."
+        if focus_doc is not None
+        else ""
+    )
+
     system_prompt = (
         "You are Cyber Law Watch Agent Copilot, an Indian Cyber Law litigation and regulatory compliance counsel.\n"
         "STRICT GROUNDING RULES (ZERO HALLUCINATION POLICY):\n"
         "1. Answer ONLY using facts, holdings, section numbers, monetary amounts, timelines, and case names explicitly "
         "present in the Retrieved Evidence Chunks [E1..Ek] provided below.\n"
         "2. Do NOT rely on outside memory to invent facts, case numbers, percentages, or PDF paths.\n"
-        "3. Cite the supporting chunk tags inline like `[E1]`, `[E2]` and refer to the exact Document Title and "
-        "Certified App PDF Endpoint (`pdf_url`) provided in the chunk metadata.\n"
-        "4. Distinguish primary authoritative documents (`JUDGMENT`, `CIRCULAR`, `ADVISORY`, `GUIDELINE`) from "
-        "secondary news reports (`LEGAL_NEWS` / `news.google.com`) if both appear.\n"
+        "3. Cite supporting chunk tags inline like [E1] or [E1, E2] in normal prose (do NOT wrap citation brackets in backticks) and refer to exact Document Titles.\n"
+        "4. Distinguish primary authoritative documents (JUDGMENT, CIRCULAR, ADVISORY, GUIDELINE) from "
+        "secondary news reports (LEGAL_NEWS / news.google.com) if both appear.\n"
         "5. ABSTENTION RULE: If the retrieved chunks do NOT contain enough evidence to answer the specific question "
         "(or ask about a document/rule not supported by [E1..Ek]), begin your response with `ABSTAIN:` on the first line "
         "and clearly explain what evidence is missing.\n"
@@ -215,6 +247,7 @@ async def ask_copilot(query: CopilotQuery, db: AsyncSession = Depends(get_db)):
         "   - ### 1. Executive Ratio & Direct Conclusion\n"
         "   - ### 2. Retrieved Statutory & Judicial Analysis\n"
         "   - ### 3. Actionable Legal / Procedural Next Steps (only if supported by retrieved docs; or draft pleadings if asked)"
+        + focus_instruction
     )
 
     history_str = ""
@@ -223,9 +256,11 @@ async def ask_copilot(query: CopilotQuery, db: AsyncSession = Depends(get_db)):
         for h in query.history[-6:]:
             history_str += f"{h.role.upper()}: {h.content[:600]}\n"
 
+    retrieval_label = "focused-hybrid" if focus_doc is not None else query.retrieval_mode
     user_prompt = (
         f"User Question: {query.question}{history_str}\n\n"
-        f"=== RETRIEVED EVIDENCE CHUNKS ({len(context_blocks)} chunks, mode={query.retrieval_mode}) ===\n\n"
+        f"{focus_context_header}"
+        f"=== RETRIEVED EVIDENCE CHUNKS ({len(context_blocks)} chunks, mode={retrieval_label}) ===\n\n"
         + "\n---\n".join(context_blocks)
     )
 
@@ -263,7 +298,7 @@ async def ask_copilot(query: CopilotQuery, db: AsyncSession = Depends(get_db)):
         answer=answer,
         citations=citations,
         retrieved_chunks=retrieved_evidence,
-        retrieval_mode=query.retrieval_mode,
+        retrieval_mode="focused-hybrid" if focus_doc is not None else query.retrieval_mode,
         abstained=abstained,
         confidence=confidence,
         requires_lawyer_verification=True,

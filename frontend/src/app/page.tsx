@@ -38,6 +38,8 @@ import {
   Pencil,
   BookOpen,
   Download,
+  GripVertical,
+  Pin,
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { PremiumDropdown, DropdownOption } from "@/components/PremiumDropdown";
@@ -386,6 +388,7 @@ export default function Dashboard() {
     {
       role: "user" | "bot";
       content: string;
+      attachedTitle?: string;
       citations?: any[];
       retrieved_chunks?: any[];
       abstained?: boolean;
@@ -394,6 +397,10 @@ export default function Dashboard() {
     }[]
   >([]);
   const [isTyping, setIsTyping] = useState(false);
+  const [pinnedCopilotDoc, setPinnedCopilotDoc] = useState<any | null>(null);
+  const [draggedDoc, setDraggedDoc] = useState<any | null>(null);
+  const [isDragOverCopilot, setIsDragOverCopilot] = useState(false);
+  const fabDragTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   // Alert Generation State
@@ -530,13 +537,19 @@ export default function Dashboard() {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [chatHistory, isTyping]);
 
-  const handleAskCopilot = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!copilotQuery.trim()) return;
+  const executeCopilotQuery = async (queryText: string, focusDoc?: any | null) => {
+    const trimmed = queryText.trim();
+    if (!trimmed || isTyping) return;
 
-    const query = copilotQuery;
-    setCopilotQuery("");
-    setChatHistory((prev) => [...prev, { role: "user", content: query }]);
+    const activeFocus = focusDoc !== undefined ? focusDoc : pinnedCopilotDoc;
+    setChatHistory((prev) => [
+      ...prev,
+      {
+        role: "user",
+        content: trimmed,
+        attachedTitle: activeFocus?.title || undefined,
+      },
+    ]);
     setIsTyping(true);
 
     try {
@@ -544,8 +557,9 @@ export default function Dashboard() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          question: query,
+          question: trimmed,
           limit: 6,
+          focus_document_id: activeFocus?.id || undefined,
           history: chatHistory.map((m) => ({ role: m.role, content: m.content })),
         }),
       });
@@ -569,6 +583,74 @@ export default function Dashboard() {
       ]);
     } finally {
       setIsTyping(false);
+    }
+  };
+
+  const handleAskCopilot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!copilotQuery.trim() || isTyping) return;
+    const query = copilotQuery;
+    setCopilotQuery("");
+    await executeCopilotQuery(query, pinnedCopilotDoc);
+  };
+
+  const handleAnalyzeDocInCopilot = async (doc: any, customPrompt?: string) => {
+    if (!doc) return;
+    setSelectedDoc(null);
+    setPinnedCopilotDoc(doc);
+    setIsCopilotOpen(true);
+    setIsDragOverCopilot(false);
+    setDraggedDoc(null);
+
+    const promptText =
+      customPrompt ||
+      "Provide a detailed legal analysis of this instrument: summarize what it establishes, evaluate its binding weight (court precedent/regulator directive vs secondary report), cross-reference supporting or contrasting rulings in our corpus, and outline actionable next steps.";
+    await executeCopilotQuery(promptText, doc);
+  };
+
+  const handleDocDragStart = (e: React.DragEvent, doc: any) => {
+    setDraggedDoc(doc);
+    try {
+      e.dataTransfer.effectAllowed = "copy";
+      e.dataTransfer.setData("application/x-cyberwatch-doc", String(doc.id));
+      e.dataTransfer.setData("text/plain", String(doc.id));
+    } catch {
+      // Ignore synthetic drag environments without full DataTransfer support
+    }
+  };
+
+  const handleDocDragEnd = () => {
+    if (fabDragTimerRef.current) {
+      clearTimeout(fabDragTimerRef.current);
+      fabDragTimerRef.current = null;
+    }
+    setDraggedDoc(null);
+    setIsDragOverCopilot(false);
+  };
+
+  const resolveDroppedDoc = (e: React.DragEvent) => {
+    const payloadId =
+      e.dataTransfer.getData("application/x-cyberwatch-doc") ||
+      e.dataTransfer.getData("text/plain");
+    if (payloadId) {
+      const found = documents.find((d) => String(d.id) === payloadId);
+      if (found) return found;
+    }
+    return draggedDoc;
+  };
+
+  const handleCopilotDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (fabDragTimerRef.current) {
+      clearTimeout(fabDragTimerRef.current);
+      fabDragTimerRef.current = null;
+    }
+    const dropped = resolveDroppedDoc(e);
+    setDraggedDoc(null);
+    setIsDragOverCopilot(false);
+    if (dropped) {
+      await handleAnalyzeDocInCopilot(dropped);
     }
   };
 
@@ -994,13 +1076,25 @@ export default function Dashboard() {
                   return (
                     <div
                       key={doc.id}
+                      draggable
+                      onDragStart={(e) => handleDocDragStart(e, doc)}
+                      onDragEnd={handleDocDragEnd}
                       onClick={() => {
                         setSelectedDoc(doc);
                         setViewMode("pdf");
                       }}
-                      className="cursor-pointer"
+                      className={`cursor-pointer transition-opacity ${
+                        draggedDoc?.id === doc.id ? "opacity-60" : ""
+                      }`}
+                      title="Click to inspect, or drag onto Copilot for deep AI analysis"
                     >
-                      <EnhancedFeedItem doc={doc} tags={tags} matchedMatters={matched} index={idx + 1} />
+                      <EnhancedFeedItem
+                        doc={doc}
+                        tags={tags}
+                        matchedMatters={matched}
+                        index={idx + 1}
+                        onAnalyzeInCopilot={(d) => handleAnalyzeDocInCopilot(d)}
+                      />
                     </div>
                   );
                 })}
@@ -1157,10 +1251,22 @@ export default function Dashboard() {
                     return (
                       <tr
                         key={`tbl-${doc.id}`}
-                        className="hover:bg-blue-50/40 dark:hover:bg-cyan-950/20 transition-colors"
+                        draggable
+                        onDragStart={(e) => handleDocDragStart(e, doc)}
+                        onDragEnd={handleDocDragEnd}
+                        className={`hover:bg-blue-50/40 dark:hover:bg-cyan-950/20 transition-colors cursor-grab active:cursor-grabbing ${
+                          draggedDoc?.id === doc.id ? "opacity-55 bg-blue-50/60 dark:bg-cyan-950/30" : ""
+                        }`}
+                        title="Drag row onto Cyber Watch Copilot to pin & run deep AI case analysis"
                       >
-                        <td className="py-2.5 pl-4 text-center font-bold text-slate-400 dark:text-slate-500 tabular-nums">
-                          {startIndex + idx + 1}
+                        <td className="py-2.5 pl-3 text-center font-bold text-slate-400 dark:text-slate-500 tabular-nums">
+                          <div className="inline-flex items-center gap-1">
+                            <GripVertical
+                              className="h-3.5 w-3.5 text-slate-300 dark:text-slate-600 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>{startIndex + idx + 1}</span>
+                          </div>
                         </td>
 
                         <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-slate-100 max-w-[300px]">
@@ -1179,6 +1285,7 @@ export default function Dashboard() {
                               href={docPdfUrl}
                               target="_blank"
                               rel="noreferrer"
+                              draggable={false}
                               className="text-[10px] font-bold text-blue-600 dark:text-cyan-300 hover:underline flex items-center gap-0.5 bg-blue-50 dark:bg-cyan-500/10 px-1.5 py-0.5 rounded border border-blue-200 dark:border-cyan-500/25 shrink-0"
                               title="Open certified PDF brief in new tab"
                             >
@@ -1189,12 +1296,24 @@ export default function Dashboard() {
                                 href={doc.original_url}
                                 target="_blank"
                                 rel="noreferrer"
+                                draggable={false}
                                 className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 hover:underline flex items-center gap-0.5 bg-emerald-50 dark:bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-500/25 shrink-0"
                                 title={`Open original source URL: ${doc.original_url}`}
                               >
                                 <Globe className="h-2.5 w-2.5" /> Source
                               </a>
                             )}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleAnalyzeDocInCopilot(doc);
+                              }}
+                              className="text-[10px] font-bold text-indigo-700 dark:text-cyan-200 bg-indigo-50 dark:bg-cyan-500/15 hover:bg-indigo-100 dark:hover:bg-cyan-500/25 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-cyan-500/30 flex items-center gap-0.5 shrink-0 cursor-pointer transition-colors"
+                              title="Pin this case into Cyber Watch Copilot for deep AI analysis"
+                            >
+                              <Sparkles className="h-2.5 w-2.5" /> Ask AI
+                            </button>
                           </div>
                         </td>
 
@@ -1427,22 +1546,86 @@ export default function Dashboard() {
         )}
       </div>
 
-      {/* Floating Copilot FAB */}
+      {/* Dragging Hint Pill (shown when Copilot is closed while dragging a row/card) */}
+      {draggedDoc && !isCopilotOpen && (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "copy";
+            setIsDragOverCopilot(true);
+            if (!fabDragTimerRef.current) {
+              fabDragTimerRef.current = setTimeout(() => {
+                setIsCopilotOpen(true);
+              }, 380);
+            }
+          }}
+          onDragLeave={() => {
+            setIsDragOverCopilot(false);
+            if (fabDragTimerRef.current) {
+              clearTimeout(fabDragTimerRef.current);
+              fabDragTimerRef.current = null;
+            }
+          }}
+          onDrop={handleCopilotDrop}
+          className={`fixed bottom-24 right-6 z-40 px-4 py-2.5 rounded-2xl border-2 border-dashed shadow-xl backdrop-blur-md transition-all flex items-center gap-2 text-xs font-bold ${
+            isDragOverCopilot
+              ? "bg-blue-600/95 dark:bg-cyan-600/95 text-white border-white scale-105"
+              : "bg-white/95 dark:bg-[#0D1322]/95 text-blue-700 dark:text-cyan-300 border-blue-400 dark:border-cyan-400"
+          }`}
+        >
+          <Sparkles className="h-4 w-4 animate-pulse shrink-0" />
+          <span>Drop Case onto Copilot for Deep AI Analysis</span>
+        </div>
+      )}
+
+      {/* Floating Copilot FAB (also accepts direct drop) */}
       <button
         onClick={() => setIsCopilotOpen(!isCopilotOpen)}
-        className="fixed bottom-6 right-6 w-14 h-14 bg-gradient-to-br from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white rounded-full shadow-2xl shadow-cyan-500/30 hover:scale-105 active:scale-95 transition-all z-40 ring-2 ring-white/80 dark:ring-slate-900 flex items-center justify-center cursor-pointer"
-        title={isCopilotOpen ? "Close Copilot" : "Open Cyber Watch Copilot"}
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+          setIsDragOverCopilot(true);
+          if (!isCopilotOpen && !fabDragTimerRef.current) {
+            fabDragTimerRef.current = setTimeout(() => {
+              setIsCopilotOpen(true);
+            }, 350);
+          }
+        }}
+        onDragLeave={() => setIsDragOverCopilot(false)}
+        onDrop={handleCopilotDrop}
+        className={`fixed bottom-6 right-6 w-14 h-14 bg-gradient-to-br from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white rounded-full shadow-2xl shadow-cyan-500/30 hover:scale-105 active:scale-95 transition-all z-40 ring-2 flex items-center justify-center cursor-pointer ${
+          draggedDoc
+            ? "ring-4 ring-cyan-300 dark:ring-cyan-400 scale-110 animate-pulse"
+            : "ring-white/80 dark:ring-slate-900"
+        }`}
+        title={isCopilotOpen ? "Close Copilot" : "Open or Drop a Case onto Cyber Watch Copilot"}
         aria-label="Toggle Cyber Watch Copilot"
       >
         {isCopilotOpen ? <X className="h-5 w-5" /> : <MessageSquare className="h-5 w-5" />}
       </button>
 
-      {/* Floating Copilot Window (Full Light & Dark Polish) */}
+      {/* Floating Copilot Window (Full Light & Dark Polish + Drag-and-Drop Drop Zone) */}
       {isCopilotOpen && (
         <div
+          data-testid="copilot-dropzone"
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "copy";
+            if (!isDragOverCopilot) setIsDragOverCopilot(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+              setIsDragOverCopilot(false);
+            }
+          }}
+          onDrop={handleCopilotDrop}
           className={`fixed bottom-20 right-6 ${
             isCopilotExpanded ? "w-[920px] max-w-[96vw]" : "w-[660px] max-w-[calc(100vw-2rem)]"
-          } bg-white dark:bg-[#0D1322] rounded-2xl shadow-2xl ring-1 ring-slate-200 dark:ring-slate-700/80 z-40 flex flex-col overflow-hidden h-[660px] max-h-[86vh] transition-all duration-200`}
+          } bg-white dark:bg-[#0D1322] rounded-2xl shadow-2xl ring-1 z-40 flex flex-col overflow-hidden h-[660px] max-h-[86vh] transition-all duration-200 ${
+            isDragOverCopilot
+              ? "ring-2 ring-blue-500 dark:ring-cyan-400 shadow-cyan-500/25"
+              : "ring-slate-200 dark:ring-slate-700/80"
+          }`}
         >
           <div className="p-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-cyan-700 dark:from-[#0E1F3D] dark:via-[#11264D] dark:to-[#0C2B42] text-white flex justify-between items-center shadow-md border-b border-white/10 dark:border-slate-800">
             <div className="flex items-center gap-2.5">
@@ -1461,6 +1644,7 @@ export default function Dashboard() {
                 onClick={() => {
                   setChatHistory([]);
                   setCopilotQuery("");
+                  setPinnedCopilotDoc(null);
                 }}
                 className="text-white/80 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
                 title="Reset Consultation"
@@ -1502,6 +1686,7 @@ export default function Dashboard() {
                   onClick={() => {
                     setChatHistory([]);
                     setCopilotQuery("");
+                    setPinnedCopilotDoc(null);
                   }}
                   className="text-[10px] text-blue-600 dark:text-cyan-400 hover:underline font-bold cursor-pointer"
                 >
@@ -1511,7 +1696,19 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50 dark:bg-[#070B14]">
+          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50 dark:bg-[#070B14] relative">
+            {isDragOverCopilot && (
+              <div className="sticky top-0 z-20 mb-2 p-5 rounded-2xl border-2 border-dashed border-blue-500 dark:border-cyan-400 bg-blue-50/95 dark:bg-[#0E1B36]/95 backdrop-blur-sm text-center shadow-lg">
+                <div className="flex items-center justify-center gap-2 text-blue-700 dark:text-cyan-300 font-extrabold text-sm">
+                  <Sparkles className="h-4 w-4 animate-pulse" />
+                  Drop Case Here for Deep RAG Analysis
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
+                  Pins all chunks of this case + retrieves supporting High Court / Supreme Court / RBI precedents.
+                </p>
+              </div>
+            )}
+
             {chatHistory.length === 0 && (
               <div className="text-center mt-2">
                 <div className="bg-blue-100 dark:bg-cyan-500/15 border border-blue-200 dark:border-cyan-500/30 w-10 h-10 rounded-full flex items-center justify-center mx-auto mb-2.5">
@@ -1520,8 +1717,9 @@ export default function Dashboard() {
                 <h4 className="font-bold text-sm text-slate-900 dark:text-white">
                   Verified Statutory & Precedent Counsel
                 </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-[360px] mx-auto">
-                  Query cyber law precedents, verify reporting windows, or inspect chunked RRF evidence with exact certified PDFs.
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-[400px] mx-auto">
+                  Drag any case from the dashboard into this panel (or click <strong>Ask AI</strong> on any row) for
+                  focused analysis, or ask a cross-corpus legal question below.
                 </p>
                 <div className="mt-4 flex flex-col gap-1.5 text-left">
                   {[
@@ -1568,8 +1766,16 @@ export default function Dashboard() {
                   }`}
                 >
                   {msg.role === "user" ? (
-                    <div className="text-xs font-semibold text-white leading-relaxed whitespace-pre-wrap">
-                      {msg.content}
+                    <div className="space-y-1.5">
+                      {msg.attachedTitle && (
+                        <div className="flex items-center gap-1.5 text-[10px] font-bold bg-white/15 border border-white/25 px-2 py-0.5 rounded-md w-fit max-w-full">
+                          <Pin className="h-3 w-3 shrink-0" />
+                          <span className="truncate">Focused Case: {msg.attachedTitle}</span>
+                        </div>
+                      )}
+                      <div className="text-xs font-semibold text-white leading-relaxed whitespace-pre-wrap">
+                        {msg.content}
+                      </div>
                     </div>
                   ) : (
                     <div className="text-xs leading-relaxed prose prose-sm dark:prose-invert max-w-none text-slate-800 dark:text-slate-200">
@@ -1714,6 +1920,62 @@ export default function Dashboard() {
             <div ref={chatEndRef} />
           </div>
 
+          {pinnedCopilotDoc && (
+            <div className="px-3 py-2 bg-indigo-50/90 dark:bg-[#0B162C] border-t border-indigo-200/80 dark:border-slate-800 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Pin className="h-3.5 w-3.5 text-indigo-600 dark:text-cyan-400 shrink-0" />
+                  <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700 dark:text-cyan-300 shrink-0">
+                    Pinned Case:
+                  </span>
+                  <span
+                    className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate"
+                    title={pinnedCopilotDoc.title}
+                  >
+                    {pinnedCopilotDoc.title}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPinnedCopilotDoc(null)}
+                  className="text-[10px] font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white px-1.5 py-0.5 rounded hover:bg-indigo-100 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
+                  title="Unpin focused case"
+                >
+                  Unpin ✕
+                </button>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {[
+                  {
+                    label: "Counter-Arguments & Caveats",
+                    prompt:
+                      "What legal limitations, counter-arguments, or evidentiary gaps exist in this pinned case before citing it in court?",
+                  },
+                  {
+                    label: "Compare Precedents",
+                    prompt:
+                      "How does this pinned document compare against binding High Court / Supreme Court orders and RBI circulars in our corpus?",
+                  },
+                  {
+                    label: "Litigation / Relief Plan",
+                    prompt:
+                      "Draft concise Section 457 CrPC / BNSS representation arguments grounded in this pinned case and supporting corpus precedents.",
+                  },
+                ].map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    disabled={isTyping}
+                    onClick={() => executeCopilotQuery(chip.prompt, pinnedCopilotDoc)}
+                    className="text-[10px] font-bold bg-white dark:bg-[#111B33] hover:bg-indigo-100 dark:hover:bg-cyan-500/20 text-indigo-700 dark:text-cyan-200 border border-indigo-200 dark:border-cyan-500/30 px-2 py-0.5 rounded-md transition cursor-pointer disabled:opacity-50"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <form
             onSubmit={handleAskCopilot}
             className="p-3 bg-white dark:bg-[#0D1322] border-t border-slate-200 dark:border-slate-800 flex items-center gap-2"
@@ -1722,7 +1984,11 @@ export default function Dashboard() {
               type="text"
               value={copilotQuery}
               onChange={(e) => setCopilotQuery(e.target.value)}
-              placeholder="Ask multi-statutory query or request pleading draft..."
+              placeholder={
+                pinnedCopilotDoc
+                  ? "Ask a follow-up about the pinned case..."
+                  : "Ask multi-statutory query, or drag any case here..."
+              }
               className="flex-1 bg-slate-100 dark:bg-[#070B14] border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-cyan-500/40 focus:outline-none"
               disabled={isTyping}
             />
@@ -1818,6 +2084,16 @@ export default function Dashboard() {
                       <ArrowUpRight className="h-3.5 w-3.5" />
                     </a>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={() => handleAnalyzeDocInCopilot(selectedDoc)}
+                    className="bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1 rounded-lg font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                    title="Pin this case into Cyber Watch Copilot and run deep AI + precedent analysis"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>Analyze in Copilot</span>
+                  </button>
                 </div>
               </div>
 
@@ -2621,9 +2897,9 @@ export default function Dashboard() {
                       Ask Cyber Watch Copilot (Hybrid RAG)
                     </div>
                     <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-                      Open the bottom-right chat button to ask legal questions across <strong>all</strong> stored
-                      documents. Hybrid RAG fuses keyword BM25 + Gemini vector search, enforces citation abstention
-                      guards, and shows clickable PDF links and raw retrieved chunks.
+                      Drag any case row or card directly into the <strong>Cyber Watch Copilot</strong> (or click{" "}
+                      <strong>Ask AI</strong>) to pin all of its sections and cross-reference supporting court/RBI
+                      precedents, or open the bottom-right chat button for corpus-wide Hybrid RAG search.
                     </p>
                   </div>
                 </div>
@@ -2756,11 +3032,13 @@ function EnhancedFeedItem({
   tags,
   matchedMatters,
   index,
+  onAnalyzeInCopilot,
 }: {
   doc: any;
   tags: string[];
   matchedMatters: any[];
   index: number;
+  onAnalyzeInCopilot?: (doc: any) => void;
 }) {
   const score = doc.classification?.relevance_score || "P1";
 
@@ -2778,6 +3056,10 @@ function EnhancedFeedItem({
     <div className="p-4 border border-slate-200/90 dark:border-slate-800 rounded-xl bg-white dark:bg-[#10182B] hover:border-blue-400 dark:hover:border-cyan-500/50 hover:shadow-md transition-all space-y-2.5 group">
       <div className="flex justify-between items-start gap-3">
         <div className="flex items-center gap-2 flex-wrap">
+          <GripVertical
+            className="h-3.5 w-3.5 text-slate-300 dark:text-slate-600 cursor-grab shrink-0"
+            aria-hidden="true"
+          />
           <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500">#{index}</span>
           <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
             {doc.document_type || "DOCUMENT"}
@@ -2788,13 +3070,28 @@ function EnhancedFeedItem({
           </span>
         </div>
 
-        <span
-          className={`px-2 py-0.5 text-[10px] font-black rounded-md border whitespace-nowrap ${getScoreBadge(
-            score
-          )}`}
-        >
-          Priority: {score}
-        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onAnalyzeInCopilot && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onAnalyzeInCopilot(doc);
+              }}
+              className="text-[10px] font-bold text-indigo-700 dark:text-cyan-200 bg-indigo-50 dark:bg-cyan-500/15 hover:bg-indigo-100 dark:hover:bg-cyan-500/25 px-2 py-0.5 rounded-md border border-indigo-200 dark:border-cyan-500/30 flex items-center gap-1 cursor-pointer transition-colors"
+              title="Pin and analyze in Cyber Watch Copilot"
+            >
+              <Sparkles className="h-2.5 w-2.5" /> Ask AI
+            </button>
+          )}
+          <span
+            className={`px-2 py-0.5 text-[10px] font-black rounded-md border whitespace-nowrap ${getScoreBadge(
+              score
+            )}`}
+          >
+            Priority: {score}
+          </span>
+        </div>
       </div>
 
       <h3 className="font-extrabold text-slate-900 dark:text-white text-sm sm:text-base leading-snug group-hover:text-blue-700 dark:group-hover:text-cyan-300 transition-colors">

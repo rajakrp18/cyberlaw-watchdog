@@ -507,12 +507,15 @@ async def retrieve_relevant_chunks(
     limit: int = 6,
     mode: str = "hybrid",
     max_chunks_per_doc: int = 2,
+    focus_document_id: Optional[str] = None,
 ) -> Tuple[List[RankedChunk], Dict[str, Any]]:
     """
     Retrieves the top-k relevant document chunks using:
     - 'hybrid': SQLite FTS5 BM25 + Gemini dense cosine similarity fused via RRF
     - 'dense': Dense vector cosine similarity only (useful for ablation/debugging)
     - 'bm25': Lexical SQLite FTS5 BM25 only (useful for offline or exact-match evaluation)
+    When focus_document_id is provided, pins chunks from that case first and retrieves
+    supporting/related cross-corpus precedents alongside it.
     """
     await index_documents(db)
 
@@ -529,8 +532,32 @@ async def retrieve_relevant_chunks(
 
     chunk_by_id: Dict[str, DocumentChunk] = {uuid.UUID(str(c.id)).hex: c for c in all_chunks}
 
+    focus_hex: Optional[str] = None
+    focus_doc: Optional[Document] = None
+    if focus_document_id:
+        try:
+            candidate_hex = uuid.UUID(str(focus_document_id)).hex
+            if candidate_hex in doc_map:
+                focus_hex = candidate_hex
+                focus_doc = doc_map[candidate_hex]
+        except ValueError:
+            logger.warning(f"[RAG] Ignoring invalid focus_document_id={focus_document_id}")
+
+    retrieval_query = question
+    if focus_doc is not None:
+        focus_tags: List[str] = []
+        if focus_doc.classification and focus_doc.classification.tags_json:
+            focus_tags = [str(t).replace("_", " ") for t in focus_doc.classification.tags_json]
+        what_changed = (
+            focus_doc.impact_note.what_changed
+            if focus_doc.impact_note and focus_doc.impact_note.what_changed
+            else ""
+        )
+        enrichment = " ".join(filter(None, [focus_doc.title, " ".join(focus_tags), what_changed]))
+        retrieval_query = f"{question} {enrichment}"[:750].strip()
+
     # 1. BM25 Lexical Search via SQLite FTS5
-    fts_expr, query_id_tokens = _build_fts_match_expression(question)
+    fts_expr, query_id_tokens = _build_fts_match_expression(retrieval_query)
     bm25_ranking: List[Tuple[str, float]] = []
     if mode in ("hybrid", "bm25") and fts_expr:
         try:
@@ -556,7 +583,7 @@ async def retrieve_relevant_chunks(
     dense_ranking: List[Tuple[str, float]] = []
     all_dense_scores: Dict[str, float] = {}
     if mode in ("hybrid", "dense"):
-        q_blobs = await embed_texts([question], task_type="RETRIEVAL_QUERY")
+        q_blobs = await embed_texts([retrieval_query], task_type="RETRIEVAL_QUERY")
         if q_blobs:
             q_vec = _unpack_vector(q_blobs[0])
             scored_dense: List[Tuple[str, float]] = []
@@ -626,27 +653,73 @@ async def retrieve_relevant_chunks(
 
     ranked_candidates.sort(key=lambda r: r.rrf_score, reverse=True)
 
-    # 4. Enforce per-document chunk cap to prevent a single long ruling from crowding out other authorities
+    # 4. If a document is pinned/focused (e.g. dragged into Copilot), include its chunks first
+    #    followed by cross-referenced precedents from other documents.
     selected: List[RankedChunk] = []
-    per_doc_count: Dict[str, int] = {}
-    cap = max_chunks_per_doc if limit >= 4 else limit
-    for cand in ranked_candidates:
-        d_hex = uuid.UUID(str(cand.document.id)).hex
-        if per_doc_count.get(d_hex, 0) >= cap:
-            continue
-        selected.append(cand)
-        per_doc_count[d_hex] = per_doc_count.get(d_hex, 0) + 1
-        if len(selected) >= limit:
-            break
+    pinned_chunk_count = 0
+    if focus_hex and focus_doc is not None:
+        focus_chunks = sorted(
+            [c_obj for c_obj in all_chunks if uuid.UUID(str(c_obj.document_id)).hex == focus_hex],
+            key=lambda c: c.chunk_index,
+        )[:4]
+        for c_obj in focus_chunks:
+            cid_hex = uuid.UUID(str(c_obj.id)).hex
+            b_rank, b_score = bm25_rank_map.get(cid_hex, (None, None))
+            d_rank, d_score = dense_rank_map.get(cid_hex, (None, None))
+            if d_score is None and cid_hex in all_dense_scores:
+                d_score = all_dense_scores[cid_hex]
+            selected.append(
+                RankedChunk(
+                    chunk_id=cid_hex,
+                    document=focus_doc,
+                    section_title=f"PINNED CASE • {c_obj.section_title or 'SECTION'}",
+                    content=c_obj.content,
+                    char_start=c_obj.char_start,
+                    char_end=c_obj.char_end,
+                    chunk_index=c_obj.chunk_index,
+                    bm25_rank=b_rank,
+                    bm25_score=b_score,
+                    dense_rank=d_rank,
+                    dense_score=d_score if d_score is not None else 0.99,
+                    rrf_score=round(0.05 + (0.01 / (c_obj.chunk_index + 1)), 6),
+                    exact_id_hits=1,
+                )
+            )
+        pinned_chunk_count = len(selected)
 
-    # Backfill if cap was overly restrictive
-    if len(selected) < limit:
-        selected_cids = {s.chunk_id for s in selected}
+        cross_target = max(4, limit)
+        per_doc_count: Dict[str, int] = {}
         for cand in ranked_candidates:
-            if cand.chunk_id not in selected_cids:
-                selected.append(cand)
-                if len(selected) >= limit:
-                    break
+            d_hex = uuid.UUID(str(cand.document.id)).hex
+            if d_hex == focus_hex:
+                continue
+            if per_doc_count.get(d_hex, 0) >= max_chunks_per_doc:
+                continue
+            selected.append(cand)
+            per_doc_count[d_hex] = per_doc_count.get(d_hex, 0) + 1
+            if len(selected) >= pinned_chunk_count + cross_target:
+                break
+    else:
+        # Enforce per-document chunk cap to prevent a single long ruling from crowding out other authorities
+        per_doc_count = {}
+        cap = max_chunks_per_doc if limit >= 4 else limit
+        for cand in ranked_candidates:
+            d_hex = uuid.UUID(str(cand.document.id)).hex
+            if per_doc_count.get(d_hex, 0) >= cap:
+                continue
+            selected.append(cand)
+            per_doc_count[d_hex] = per_doc_count.get(d_hex, 0) + 1
+            if len(selected) >= limit:
+                break
+
+        # Backfill if cap was overly restrictive
+        if len(selected) < limit:
+            selected_cids = {s.chunk_id for s in selected}
+            for cand in ranked_candidates:
+                if cand.chunk_id not in selected_cids:
+                    selected.append(cand)
+                    if len(selected) >= limit:
+                        break
 
     # Check if specific case/circular citations in the user's question actually exist in corpus
     # (Distinguishes Section references from named Circular/Case numbers like RBI/2027/999)
@@ -686,5 +759,8 @@ async def retrieve_relevant_chunks(
         "missing_explicit_citations": missing_explicit_citations,
         "top_dense_score": top_dense,
         "top_bm25_score": top_bm25,
+        "focus_document_found": focus_doc is not None,
+        "focus_document_title": focus_doc.title if focus_doc else None,
+        "pinned_chunk_count": pinned_chunk_count,
     }
     return selected, diagnostics
