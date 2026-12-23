@@ -37,6 +37,7 @@ import {
   Building2,
   Pencil,
   BookOpen,
+  Download,
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { PremiumDropdown, DropdownOption } from "@/components/PremiumDropdown";
@@ -1145,9 +1146,6 @@ export default function Dashboard() {
                             {doc.title}
                           </div>
                           <div className="flex items-center gap-1.5 mt-1">
-                            <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono font-normal truncate max-w-[110px]">
-                              {doc.content_hash}
-                            </span>
                             <a
                               href={docPdfUrl}
                               target="_blank"
@@ -1818,6 +1816,14 @@ export default function Dashboard() {
                     <div className="flex items-center gap-2">
                       <a
                         href={selectedDocPdfUrl}
+                        download
+                        className="hidden sm:flex items-center gap-1 text-[11px] font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#0D1322] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg transition-colors"
+                        title="Download certified legal brief PDF"
+                      >
+                        <Download className="h-3 w-3" /> Download
+                      </a>
+                      <a
+                        href={selectedDocPdfUrl}
                         target="_blank"
                         rel="noreferrer"
                         className="hidden sm:flex items-center gap-1 text-[11px] font-bold text-blue-700 dark:text-cyan-300 bg-blue-50 dark:bg-cyan-500/15 hover:bg-blue-100 dark:hover:bg-cyan-500/25 border border-blue-200 dark:border-cyan-500/30 px-2.5 py-1 rounded-lg transition-colors"
@@ -1850,24 +1856,6 @@ export default function Dashboard() {
                   </div>
 
                   <div className="flex-1 overflow-hidden bg-slate-100 dark:bg-[#070B14] relative flex flex-col">
-                    {viewMode === "pdf" && (
-                      <div className="bg-blue-50/90 dark:bg-[#0E1930] border-b border-blue-200 dark:border-slate-800 px-3 py-1.5 flex items-center justify-between text-xs text-blue-950 dark:text-slate-200 font-medium shrink-0">
-                        <div className="flex items-center gap-2 truncate">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-                          <span className="font-bold text-[11px] shrink-0">Certified Legal Brief:</span>
-                          <code className="bg-white dark:bg-[#070B14] px-2 py-0.5 rounded border border-blue-200 dark:border-slate-700 text-blue-800 dark:text-cyan-300 font-mono text-[11px] truncate">
-                            {selectedDocPdfUrl}
-                          </code>
-                        </div>
-                        <a
-                          href={selectedDocPdfUrl}
-                          download
-                          className="text-blue-700 dark:text-cyan-400 hover:underline font-bold text-[11px] shrink-0 ml-2"
-                        >
-                          Download PDF
-                        </a>
-                      </div>
-                    )}
                     {viewMode === "text" && (
                       <div className="bg-slate-100 dark:bg-[#0E1930] border-b border-slate-200 dark:border-slate-800 px-3 py-1.5 flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 font-medium shrink-0">
                         <span className="text-[11px] font-bold">
@@ -1898,18 +1886,6 @@ export default function Dashboard() {
                         </div>
                       )}
                     </div>
-                  </div>
-
-                  <div className="p-2.5 bg-slate-50 dark:bg-[#11192E] border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex justify-between items-center px-4">
-                    <span className="truncate">
-                      Hash:{" "}
-                      <code className="bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-1.5 py-0.5 rounded text-[10px]">
-                        {selectedDoc.content_hash}
-                      </code>
-                    </span>
-                    <span className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1 shrink-0">
-                      <ShieldCheck className="h-3.5 w-3.5" /> Immutable Record
-                    </span>
                   </div>
                 </div>
 
