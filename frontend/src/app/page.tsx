@@ -815,16 +815,23 @@ export default function Dashboard() {
     filterDate !== "ALL";
 
   return (
-    <div className="min-h-screen text-slate-900 dark:text-slate-100 font-sans relative transition-colors duration-200">
-      <div className="space-y-4 px-4 sm:px-6 lg:px-8 pt-5 pb-20 max-w-[1600px] mx-auto w-full">
-        {/* Sleek Top Navigation Bar (Clean Brand Lockup, No Subtitle, No Clutter Pill) */}
-        <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-white/85 dark:bg-[#0D1322]/90 border border-slate-200/80 dark:border-slate-800/80 shadow-sm dark:shadow-xl dark:shadow-black/30 backdrop-blur-xl">
+    <div className="min-h-screen text-slate-900 dark:text-slate-100 font-sans relative transition-colors duration-300">
+      {/* iPhone Liquid Glass Atmospheric Backdrop Orbs (provides real color depth behind frosted glass) */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
+        <div className="absolute -top-32 -left-24 w-[520px] h-[520px] rounded-full bg-sky-400/30 dark:bg-cyan-500/20 blur-[110px]" />
+        <div className="absolute top-24 -right-24 w-[480px] h-[480px] rounded-full bg-indigo-400/25 dark:bg-indigo-500/20 blur-[120px]" />
+        <div className="absolute -bottom-32 left-1/3 w-[560px] h-[420px] rounded-full bg-cyan-300/25 dark:bg-blue-600/15 blur-[120px]" />
+      </div>
+
+      <div className="relative z-10 space-y-4 px-4 sm:px-6 lg:px-8 pt-5 pb-20 max-w-[1600px] mx-auto w-full">
+        {/* iOS Liquid Glass Floating Navigation Bar */}
+        <header className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3 rounded-3xl ios-glass">
           <div className="flex items-center gap-3 shrink-0">
-            <div className="h-10 w-10 rounded-xl bg-[#050A18] ring-1 ring-cyan-500/40 dark:ring-cyan-400/50 p-0.5 flex items-center justify-center overflow-hidden shadow-sm shadow-cyan-500/20 shrink-0">
+            <div className="h-10 w-10 rounded-2xl bg-[#050A18]/90 ring-1 ring-white/40 dark:ring-cyan-400/40 p-0.5 flex items-center justify-center overflow-hidden shadow-md shadow-blue-500/20 shrink-0">
               <img
                 src="/logo.png?v=20261222g"
                 alt="Cyber Law Watch Agent Logo"
-                className="h-full w-full object-contain rounded-lg"
+                className="h-full w-full object-contain rounded-xl"
               />
             </div>
             <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
@@ -835,7 +842,7 @@ export default function Dashboard() {
           <div className="flex items-center gap-2 flex-wrap shrink-0">
             <button
               onClick={() => setIsGuideOpen(true)}
-              className="bg-blue-50/90 dark:bg-cyan-500/10 hover:bg-blue-100 dark:hover:bg-cyan-500/20 text-blue-700 dark:text-cyan-300 border border-blue-200 dark:border-cyan-500/30 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all shrink-0 cursor-pointer active:scale-95"
+              className="ios-glass-pill text-blue-700 dark:text-cyan-300 hover:brightness-105 px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all shrink-0 cursor-pointer active:scale-95"
               title="Open New User Guide & Feature Reference"
             >
               <BookOpen className="h-3.5 w-3.5 shrink-0" />
@@ -845,7 +852,7 @@ export default function Dashboard() {
             <button
               onClick={handleRefreshFeed}
               disabled={isRefreshing}
-              className="bg-slate-50 dark:bg-[#131C33] hover:bg-slate-100 dark:hover:bg-[#1A2542] text-slate-700 dark:text-slate-200 border border-slate-200/90 dark:border-slate-700/80 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-all shrink-0 cursor-pointer disabled:opacity-60 active:scale-95"
+              className="ios-glass-pill text-slate-700 dark:text-slate-100 hover:brightness-105 px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all shrink-0 cursor-pointer disabled:opacity-60 active:scale-95"
               title="Synchronize authoritative court & regulatory feeds"
             >
               <RefreshCw
@@ -855,7 +862,7 @@ export default function Dashboard() {
               />
               <span className="whitespace-nowrap">{isRefreshing ? "Syncing..." : "Refresh Feed"}</span>
               {lastSyncTime && (
-                <span className="hidden sm:inline-block text-[10px] font-mono text-slate-400 dark:text-slate-400 bg-white dark:bg-slate-900 px-1.5 py-0.5 rounded border border-slate-200/70 dark:border-slate-700">
+                <span className="hidden sm:inline-block text-[10px] font-mono text-slate-500 dark:text-slate-300 bg-white/70 dark:bg-white/10 px-1.5 py-0.5 rounded-full">
                   {lastSyncTime}
                 </span>
               )}
@@ -868,17 +875,17 @@ export default function Dashboard() {
                 setValidationResult(null);
                 setSaveSuccessMsg(null);
               }}
-              className="bg-slate-50 dark:bg-[#131C33] hover:bg-slate-100 dark:hover:bg-[#1A2542] text-slate-700 dark:text-slate-200 border border-slate-200/90 dark:border-slate-700/80 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-all shrink-0 cursor-pointer active:scale-95"
+              className="ios-glass-pill text-slate-700 dark:text-slate-100 hover:brightness-105 px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all shrink-0 cursor-pointer active:scale-95"
               title="Configure Gemini API Key"
             >
               <Key className="h-3.5 w-3.5 text-amber-500 shrink-0" />
               <span className="whitespace-nowrap">API Key Config</span>
               {geminiStatus?.configured ? (
-                <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 px-1.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-500/30">
+                <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-400/30">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Active
                 </span>
               ) : (
-                <span className="flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 px-1.5 py-0.5 rounded-full border border-amber-200 dark:border-amber-500/30 animate-pulse">
+                <span className="flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-400/30 animate-pulse">
                   Setup
                 </span>
               )}
@@ -886,7 +893,7 @@ export default function Dashboard() {
 
             <button
               onClick={toggleTheme}
-              className="h-8 w-8 rounded-xl bg-slate-50 dark:bg-[#131C33] hover:bg-slate-100 dark:hover:bg-[#1A2542] text-slate-700 dark:text-amber-300 border border-slate-200/90 dark:border-slate-700/80 shadow-2xs transition-all shrink-0 cursor-pointer flex items-center justify-center active:scale-95"
+              className="h-8 w-8 rounded-full ios-glass-pill text-slate-700 dark:text-amber-300 hover:brightness-105 transition-all shrink-0 cursor-pointer flex items-center justify-center active:scale-95"
               title={`Switch to ${theme === "dark" ? "Light" : "Dark"} Mode`}
               aria-label="Toggle theme"
             >
@@ -895,7 +902,7 @@ export default function Dashboard() {
 
             <button
               onClick={handleExitApp}
-              className="bg-slate-50 dark:bg-[#131C33] hover:bg-rose-50 dark:hover:bg-rose-500/15 text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-300 border border-slate-200/90 dark:border-slate-700/80 hover:border-rose-300 dark:hover:border-rose-500/40 px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-all shrink-0 cursor-pointer active:scale-95"
+              className="ios-glass-pill hover:bg-rose-500/15 text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-300 px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all shrink-0 cursor-pointer active:scale-95"
               title="Exit Cyber Law Watch Agent"
             >
               <Power className="h-3.5 w-3.5 text-rose-500 shrink-0" />
@@ -953,22 +960,22 @@ export default function Dashboard() {
           />
         </div>
 
-        {/* Elevated Command Filter Bar with Custom Popover Dropdowns (Zero Native Select Glitch) */}
-        <div className="relative z-30 bg-white/90 dark:bg-[#0D1322]/90 px-3.5 py-2.5 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 shadow-sm dark:shadow-lg dark:shadow-black/25 backdrop-blur-xl flex flex-col lg:flex-row gap-2.5 justify-between items-stretch lg:items-center">
+        {/* Elevated Liquid Glass Command Filter Bar */}
+        <div className="relative z-30 ios-glass px-3.5 py-2.5 rounded-3xl flex flex-col lg:flex-row gap-2.5 justify-between items-stretch lg:items-center">
           <div className="flex flex-1 items-center gap-2 lg:max-w-md">
             <div className="relative w-full">
-              <Search className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="h-3.5 w-3.5 text-slate-400 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 placeholder="Search rulings, Sec 102 CrPC, BNSS 106, RBI, CERT-In..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-14 py-2 bg-slate-50/90 dark:bg-[#080D1A] border border-slate-200/90 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#0B1222] focus:outline-none focus:border-cyan-500/60 focus:ring-2 focus:ring-cyan-500/20 transition-all"
+                className="w-full pl-9 pr-14 py-2 ios-glass-sub rounded-full text-xs font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/35 dark:focus:ring-cyan-400/40 transition-all"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white bg-slate-200/70 dark:bg-slate-800 px-1.5 py-0.5 rounded cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white ios-glass-pill px-2 py-0.5 rounded-full cursor-pointer"
                 >
                   Clear
                 </button>
@@ -1009,19 +1016,19 @@ export default function Dashboard() {
                     setFilterAuthority("ALL");
                     setFilterDate("ALL");
                   }}
-                  className="text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 px-2.5 py-1.5 rounded-xl border border-transparent hover:border-rose-200 dark:hover:border-rose-500/30 transition cursor-pointer"
+                  className="text-[11px] font-bold text-rose-600 dark:text-rose-300 ios-glass-pill hover:bg-rose-500/15 px-3 py-1.5 rounded-full transition cursor-pointer"
                 >
                   Reset
                 </button>
               )}
             </div>
 
-            <div className="flex bg-slate-100 dark:bg-[#080D1A] p-1 rounded-xl border border-slate-200/90 dark:border-slate-800 shrink-0">
+            <div className="flex ios-glass-sub p-1 rounded-full shrink-0">
               <button
                 onClick={() => setDisplayView("cards")}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
                   displayView === "cards"
-                    ? "bg-white dark:bg-[#16213A] text-blue-700 dark:text-cyan-300 shadow-xs"
+                    ? "ios-glass-pill text-blue-700 dark:text-cyan-300"
                     : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
                 }`}
               >
@@ -1029,9 +1036,9 @@ export default function Dashboard() {
               </button>
               <button
                 onClick={() => setDisplayView("table")}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
                   displayView === "table"
-                    ? "bg-white dark:bg-[#16213A] text-blue-700 dark:text-cyan-300 shadow-xs"
+                    ? "ios-glass-pill text-blue-700 dark:text-cyan-300"
                     : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
                 }`}
               >
@@ -1045,8 +1052,8 @@ export default function Dashboard() {
         {displayView === "cards" ? (
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-7">
             {/* Live Regulatory Stream */}
-            <div className="lg:col-span-4 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-[#0D1322]/90 shadow-sm dark:shadow-xl dark:shadow-black/30 overflow-hidden flex flex-col">
-              <div className="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/80 dark:bg-[#090E1B] flex flex-wrap justify-between items-center gap-2">
+            <div className="lg:col-span-4 rounded-3xl ios-glass overflow-hidden flex flex-col">
+              <div className="px-5 py-3.5 border-b border-white/50 dark:border-white/10 bg-white/30 dark:bg-white/[0.03] flex flex-wrap justify-between items-center gap-2">
                 <div>
                   <h2 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
                     Live Regulatory & Case Law Stream
@@ -1056,20 +1063,20 @@ export default function Dashboard() {
                   </p>
                 </div>
 
-                <div className="flex gap-1.5 items-center bg-white dark:bg-[#121B30] px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700/80 text-[10px] font-bold">
-                  <span className="text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 px-1.5 py-0.5 rounded">
+                <div className="flex gap-1.5 items-center ios-glass-pill px-2.5 py-1 rounded-full text-[10px] font-bold">
+                  <span className="text-rose-700 dark:text-rose-300 bg-rose-500/10 px-2 py-0.5 rounded-full">
                     P0: CRITICAL
                   </span>
-                  <span className="text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 px-1.5 py-0.5 rounded">
+                  <span className="text-amber-700 dark:text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-full">
                     P1: HIGH
                   </span>
-                  <span className="text-blue-700 dark:text-cyan-300 bg-blue-50 dark:bg-cyan-500/15 px-1.5 py-0.5 rounded">
+                  <span className="text-blue-700 dark:text-cyan-300 bg-cyan-500/10 px-2 py-0.5 rounded-full">
                     P2: INFO
                   </span>
                 </div>
               </div>
 
-              <div className="p-4 bg-slate-50/40 dark:bg-[#0A0F1D]/60 flex-1 space-y-3 max-h-[780px] overflow-y-auto">
+              <div className="p-4 flex-1 space-y-3 max-h-[780px] overflow-y-auto">
                 {filteredDocs.map((doc, idx) => {
                   const tags = doc.classification?.tags || doc.classification?.tags_json || [];
                   const matched = getMatchedMatters(tags);
@@ -1120,13 +1127,13 @@ export default function Dashboard() {
             </div>
 
             {/* Active Matters Impact Map */}
-            <div className="lg:col-span-3 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-[#0D1322]/90 shadow-sm dark:shadow-xl dark:shadow-black/30 overflow-hidden flex flex-col">
-              <div className="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/80 dark:bg-[#090E1B]">
+            <div className="lg:col-span-3 rounded-3xl ios-glass overflow-hidden flex flex-col">
+              <div className="px-5 py-3.5 border-b border-white/50 dark:border-white/10 bg-white/30 dark:bg-white/[0.03]">
                 <div className="flex items-center justify-between">
                   <h2 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white flex items-center gap-2">
                     <Briefcase className="h-4 w-4 text-indigo-600 dark:text-indigo-400" /> Active Matters Impact Map
                   </h2>
-                  <span className="text-[10px] bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-extrabold px-2 py-0.5 rounded-full border border-indigo-200 dark:border-indigo-500/30">
+                  <span className="text-[10px] bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-extrabold px-2.5 py-0.5 rounded-full border border-indigo-400/30">
                     CMS Live Sync
                   </span>
                 </div>
@@ -1135,7 +1142,7 @@ export default function Dashboard() {
                 </p>
               </div>
 
-              <div className="p-4 space-y-3.5 flex-1 overflow-y-auto max-h-[780px] bg-slate-50/30 dark:bg-[#0A0F1D]/60">
+              <div className="p-4 space-y-3.5 flex-1 overflow-y-auto max-h-[780px]">
                 {ACTIVE_MATTERS.map((matter) => {
                   const matchingDocs = documents.filter((d) => {
                     const dTags = d.classification?.tags || d.classification?.tags_json || [];
@@ -1145,7 +1152,7 @@ export default function Dashboard() {
                   return (
                     <div
                       key={matter.id}
-                      className="border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 bg-white dark:bg-[#10182B] hover:border-indigo-300 dark:hover:border-cyan-500/40 shadow-2xs transition-all"
+                      className="ios-glass-card rounded-2xl p-4 hover:border-blue-400/50 dark:hover:border-cyan-400/40 transition-all"
                     >
                       <div className="flex justify-between items-start gap-2">
                         <div className="min-w-0">
@@ -1202,28 +1209,28 @@ export default function Dashboard() {
             </div>
           </div>
         ) : (
-          /* Structured Audit Ledger Table */
-          <div className="bg-white/95 dark:bg-[#0D1322]/90 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 shadow-sm dark:shadow-xl dark:shadow-black/30 overflow-hidden backdrop-blur-xl">
-            <div className="px-4 py-3 bg-slate-50/90 dark:bg-[#090E1B] border-b border-slate-200/90 dark:border-slate-800/80 flex flex-wrap justify-between items-center gap-2">
+          /* Structured iOS Liquid Glass Audit Ledger Table */
+          <div className="ios-glass rounded-3xl overflow-hidden">
+            <div className="px-5 py-3.5 bg-white/35 dark:bg-white/[0.03] border-b border-white/60 dark:border-white/10 flex flex-wrap justify-between items-center gap-2">
               <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-cyan-500"></span>
+                <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-tr from-blue-600 to-cyan-400 shadow-xs shadow-cyan-400/50"></span>
                 <h3 className="font-bold text-xs sm:text-sm text-slate-800 dark:text-white tracking-tight">
                   Regulatory & Precedent Audit Ledger
                 </h3>
               </div>
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium tabular-nums">
+              <span className="text-xs text-slate-600 dark:text-slate-300 font-medium tabular-nums ios-glass-pill px-3 py-1 rounded-full">
                 Showing{" "}
-                <strong className="text-slate-800 dark:text-slate-200">
+                <strong className="text-slate-900 dark:text-white">
                   {filteredDocs.length === 0 ? 0 : startIndex + 1}–{endIndex}
                 </strong>{" "}
-                of <strong className="text-slate-800 dark:text-slate-200">{filteredDocs.length}</strong> records (Page{" "}
+                of <strong className="text-slate-900 dark:text-white">{filteredDocs.length}</strong> records (Page{" "}
                 {currentPage} of {totalPages})
               </span>
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-100/80 dark:bg-[#0A101D] text-slate-600 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200 dark:border-slate-800">
+                <thead className="bg-white/40 dark:bg-white/[0.03] text-slate-500 dark:text-slate-300 font-bold uppercase tracking-wider text-[10px] border-b border-white/60 dark:border-white/10">
                   <tr>
                     <th className="py-2.5 pl-4 w-10 text-center">#</th>
                     <th className="py-2.5 px-3">Title & Legal Instrument</th>
@@ -1464,7 +1471,7 @@ export default function Dashboard() {
                               setSelectedDoc(doc);
                               setViewMode("pdf");
                             }}
-                            className="bg-blue-600 hover:bg-blue-700 dark:bg-cyan-600 dark:hover:bg-cyan-500 text-white px-3 py-1.5 rounded-lg text-[11px] font-bold shadow-xs transition-colors cursor-pointer"
+                            className="ios-btn-primary text-white px-3.5 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer active:scale-95"
                           >
                             Inspect & Review
                           </button>
@@ -1477,15 +1484,15 @@ export default function Dashboard() {
             </div>
 
             {filteredDocs.length > 0 && (
-              <div className="px-4 py-3 bg-slate-50/90 dark:bg-[#090E1B] border-t border-slate-200/90 dark:border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+              <div className="px-5 py-3 bg-white/35 dark:bg-white/[0.03] border-t border-white/60 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-3 flex-wrap">
-                  <div className="text-slate-500 dark:text-slate-400 font-medium tabular-nums">
-                    Showing <span className="font-bold text-slate-800 dark:text-slate-200">{startIndex + 1}</span>–
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{endIndex}</span> of{" "}
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{filteredDocs.length}</span> records
+                  <div className="text-slate-600 dark:text-slate-300 font-medium tabular-nums">
+                    Showing <span className="font-bold text-slate-900 dark:text-white">{startIndex + 1}</span>–
+                    <span className="font-bold text-slate-900 dark:text-white">{endIndex}</span> of{" "}
+                    <span className="font-bold text-slate-900 dark:text-white">{filteredDocs.length}</span> records
                   </div>
-                  <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#0D1322] border border-slate-200 dark:border-slate-800 rounded-lg p-0.5 text-[11px]">
-                    <span className="text-slate-400 dark:text-slate-500 font-semibold px-1.5">Rows:</span>
+                  <div className="flex items-center gap-1 ios-glass-sub rounded-full p-0.5 text-[11px]">
+                    <span className="text-slate-500 dark:text-slate-400 font-semibold px-2">Rows:</span>
                     {[10, 20, 50].map((size) => (
                       <button
                         key={size}
@@ -1494,10 +1501,10 @@ export default function Dashboard() {
                           setItemsPerPage(size);
                           setCurrentPage(1);
                         }}
-                        className={`px-2 py-0.5 rounded-md font-bold transition-colors cursor-pointer tabular-nums ${
+                        className={`px-2.5 py-0.5 rounded-full font-bold transition-all cursor-pointer tabular-nums ${
                           itemsPerPage === size
-                            ? "bg-white dark:bg-[#16213A] text-blue-700 dark:text-cyan-300 shadow-2xs"
-                            : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                            ? "ios-glass-pill text-blue-700 dark:text-cyan-300"
+                            : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                         }`}
                       >
                         {size}
@@ -1509,7 +1516,7 @@ export default function Dashboard() {
                   <button
                     onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                     disabled={currentPage === 1}
-                    className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131C33] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed font-semibold transition-colors cursor-pointer"
+                    className="px-3 py-1 rounded-full ios-glass-pill text-slate-700 dark:text-slate-200 hover:brightness-105 disabled:opacity-40 disabled:cursor-not-allowed font-semibold transition-all cursor-pointer"
                   >
                     Previous
                   </button>
@@ -1522,10 +1529,10 @@ export default function Dashboard() {
                         )}
                         <button
                           onClick={() => setCurrentPage(p)}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                          className={`px-2.5 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
                             currentPage === p
-                              ? "bg-blue-600 dark:bg-cyan-600 text-white shadow-xs"
-                              : "border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131C33] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              ? "ios-btn-primary text-white"
+                              : "ios-glass-pill text-slate-700 dark:text-slate-200 hover:brightness-105"
                           }`}
                         >
                           {p}
@@ -1535,7 +1542,7 @@ export default function Dashboard() {
                   <button
                     onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                     disabled={currentPage === totalPages}
-                    className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131C33] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed font-semibold transition-colors cursor-pointer"
+                    className="px-3 py-1 rounded-full ios-glass-pill text-slate-700 dark:text-slate-200 hover:brightness-105 disabled:opacity-40 disabled:cursor-not-allowed font-semibold transition-all cursor-pointer"
                   >
                     Next
                   </button>
@@ -1578,7 +1585,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Floating Copilot FAB (also accepts direct drop) */}
+      {/* Floating Liquid Glass Copilot FAB */}
       <button
         onClick={() => setIsCopilotOpen(!isCopilotOpen)}
         onDragOver={(e) => {
@@ -1593,10 +1600,10 @@ export default function Dashboard() {
         }}
         onDragLeave={() => setIsDragOverCopilot(false)}
         onDrop={handleCopilotDrop}
-        className={`fixed bottom-6 right-6 w-14 h-14 bg-gradient-to-br from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white rounded-full shadow-2xl shadow-cyan-500/30 hover:scale-105 active:scale-95 transition-all z-40 ring-2 flex items-center justify-center cursor-pointer ${
+        className={`fixed bottom-6 right-6 w-14 h-14 ios-btn-primary text-white rounded-full shadow-2xl shadow-blue-500/35 hover:scale-105 active:scale-95 transition-all z-40 flex items-center justify-center cursor-pointer ${
           draggedDoc
             ? "ring-4 ring-cyan-300 dark:ring-cyan-400 scale-110 animate-pulse"
-            : "ring-white/80 dark:ring-slate-900"
+            : "ring-2 ring-white/75 dark:ring-white/25"
         }`}
         title={isCopilotOpen ? "Close Copilot" : "Open or Drop a Case onto Cyber Watch Copilot"}
         aria-label="Toggle Cyber Watch Copilot"
@@ -1604,7 +1611,7 @@ export default function Dashboard() {
         {isCopilotOpen ? <X className="h-5 w-5" /> : <MessageSquare className="h-5 w-5" />}
       </button>
 
-      {/* Floating Copilot Window (Full Light & Dark Polish + Drag-and-Drop Drop Zone) */}
+      {/* Floating iOS Liquid Glass Copilot Window */}
       {isCopilotOpen && (
         <div
           data-testid="copilot-dropzone"
@@ -1621,20 +1628,18 @@ export default function Dashboard() {
           onDrop={handleCopilotDrop}
           className={`fixed bottom-20 right-6 ${
             isCopilotExpanded ? "w-[920px] max-w-[96vw]" : "w-[660px] max-w-[calc(100vw-2rem)]"
-          } bg-white dark:bg-[#0D1322] rounded-2xl shadow-2xl ring-1 z-40 flex flex-col overflow-hidden h-[660px] max-h-[86vh] transition-all duration-200 ${
-            isDragOverCopilot
-              ? "ring-2 ring-blue-500 dark:ring-cyan-400 shadow-cyan-500/25"
-              : "ring-slate-200 dark:ring-slate-700/80"
+          } ios-glass-floating rounded-3xl z-40 flex flex-col overflow-hidden h-[660px] max-h-[86vh] transition-all duration-200 ${
+            isDragOverCopilot ? "ring-2 ring-blue-500 dark:ring-cyan-400" : ""
           }`}
         >
-          <div className="p-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-cyan-700 dark:from-[#0E1F3D] dark:via-[#11264D] dark:to-[#0C2B42] text-white flex justify-between items-center shadow-md border-b border-white/10 dark:border-slate-800">
+          <div className="px-4 py-3.5 bg-gradient-to-r from-blue-600/85 via-indigo-600/85 to-cyan-500/85 dark:from-cyan-500/20 dark:via-blue-600/25 dark:to-indigo-600/25 backdrop-blur-2xl text-white flex justify-between items-center border-b border-white/25 dark:border-white/10 shadow-sm">
             <div className="flex items-center gap-2.5">
-              <div className="bg-white/15 p-1.5 rounded-lg ring-1 ring-white/20">
-                <Bot className="h-5 w-5 text-cyan-200" />
+              <div className="bg-white/20 dark:bg-white/10 p-1.5 rounded-xl ring-1 ring-white/30 dark:ring-white/20 backdrop-blur-md">
+                <Bot className="h-5 w-5 text-white dark:text-cyan-200" />
               </div>
               <div>
                 <h3 className="font-bold text-sm">Cyber Watch Copilot</h3>
-                <p className="text-[10px] text-cyan-100/90 font-medium tracking-wide">
+                <p className="text-[10px] text-white/85 dark:text-cyan-200/80 font-medium tracking-wide">
                   HYBRID RAG • STATUTORY & JUDICIAL COUNSEL
                 </p>
               </div>
@@ -1646,21 +1651,21 @@ export default function Dashboard() {
                   setCopilotQuery("");
                   setPinnedCopilotDoc(null);
                 }}
-                className="text-white/80 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                className="text-white/85 hover:text-white p-1.5 rounded-full hover:bg-white/15 transition-colors cursor-pointer"
                 title="Reset Consultation"
               >
                 <RotateCcw className="h-4 w-4" />
               </button>
               <button
                 onClick={() => setIsCopilotExpanded(!isCopilotExpanded)}
-                className="text-white/80 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                className="text-white/85 hover:text-white p-1.5 rounded-full hover:bg-white/15 transition-colors cursor-pointer"
                 title={isCopilotExpanded ? "Standard Width" : "Expand Width"}
               >
                 {isCopilotExpanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
               </button>
               <button
                 onClick={() => setIsCopilotOpen(false)}
-                className="text-white/80 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                className="text-white/85 hover:text-white p-1.5 rounded-full hover:bg-white/15 transition-colors cursor-pointer"
                 title="Close"
               >
                 <X className="h-4 w-4" />
@@ -1668,7 +1673,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="bg-slate-100/90 dark:bg-[#090E1B] border-b border-slate-200 dark:border-slate-800 px-3.5 py-1.5 flex items-center justify-between text-[11px]">
+          <div className="bg-white/40 dark:bg-white/[0.03] border-b border-white/50 dark:border-white/10 px-4 py-1.5 flex items-center justify-between text-[11px] backdrop-blur-md">
             <span className="flex items-center gap-1.5 text-blue-900 dark:text-cyan-300 font-bold">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               {chatHistory.length > 0 ? (
@@ -1678,7 +1683,7 @@ export default function Dashboard() {
               )}
             </span>
             <div className="flex items-center gap-2">
-              <span className="text-slate-500 dark:text-slate-400 font-medium hidden sm:inline">
+              <span className="text-slate-500 dark:text-slate-300 font-medium hidden sm:inline">
                 SC & HC • CERT-In • RBI
               </span>
               {chatHistory.length > 0 && (
@@ -1688,7 +1693,7 @@ export default function Dashboard() {
                     setCopilotQuery("");
                     setPinnedCopilotDoc(null);
                   }}
-                  className="text-[10px] text-blue-600 dark:text-cyan-400 hover:underline font-bold cursor-pointer"
+                  className="text-[10px] text-blue-700 dark:text-cyan-300 hover:underline font-bold cursor-pointer"
                 >
                   New Session
                 </button>
@@ -1696,7 +1701,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50 dark:bg-[#070B14] relative">
+          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-white/25 dark:bg-black/20 relative">
             {isDragOverCopilot && (
               <div className="sticky top-0 z-20 mb-2 p-5 rounded-2xl border-2 border-dashed border-blue-500 dark:border-cyan-400 bg-blue-50/95 dark:bg-[#0E1B36]/95 backdrop-blur-sm text-center shadow-lg">
                 <div className="flex items-center justify-center gap-2 text-blue-700 dark:text-cyan-300 font-extrabold text-sm">
@@ -1759,10 +1764,10 @@ export default function Dashboard() {
             {chatHistory.map((msg, idx) => (
               <div key={idx} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
                 <div
-                  className={`max-w-[94%] rounded-2xl p-4 shadow-sm ${
+                  className={`max-w-[94%] rounded-2xl p-4 ${
                     msg.role === "user"
-                      ? "bg-blue-600 dark:bg-cyan-700 text-white rounded-tr-sm border border-blue-500 dark:border-cyan-500/50"
-                      : "bg-white dark:bg-[#10182B] border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 rounded-tl-sm"
+                      ? "ios-btn-primary text-white rounded-tr-sm"
+                      : "ios-glass-card text-slate-800 dark:text-slate-100 rounded-tl-sm"
                   }`}
                 >
                   {msg.role === "user" ? (
@@ -1978,7 +1983,7 @@ export default function Dashboard() {
 
           <form
             onSubmit={handleAskCopilot}
-            className="p-3 bg-white dark:bg-[#0D1322] border-t border-slate-200 dark:border-slate-800 flex items-center gap-2"
+            className="p-3 bg-white/45 dark:bg-white/[0.03] border-t border-white/60 dark:border-white/10 backdrop-blur-xl flex items-center gap-2"
           >
             <input
               type="text"
@@ -1989,13 +1994,13 @@ export default function Dashboard() {
                   ? "Ask a follow-up about the pinned case..."
                   : "Ask multi-statutory query, or drag any case here..."
               }
-              className="flex-1 bg-slate-100 dark:bg-[#070B14] border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-cyan-500/40 focus:outline-none"
+              className="flex-1 ios-glass-sub rounded-full px-4 py-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500/35 dark:focus:ring-cyan-400/40 focus:outline-none"
               disabled={isTyping}
             />
             <button
               type="submit"
               disabled={isTyping || !copilotQuery.trim()}
-              className="bg-blue-600 dark:bg-cyan-600 text-white p-2.5 rounded-xl hover:bg-blue-700 dark:hover:bg-cyan-500 disabled:opacity-50 transition-colors shadow-sm cursor-pointer"
+              className="ios-btn-primary text-white p-2.5 rounded-full disabled:opacity-50 transition-all cursor-pointer active:scale-95"
               title="Send Legal Query"
             >
               <Send className="h-4 w-4" />
@@ -2004,12 +2009,12 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Document Inspection & Lawyer Review Modal (Full Dark Mode + Certified PDF Fix) */}
+      {/* Document Inspection & Lawyer Review Modal (iOS Liquid Glass Sheet) */}
       {selectedDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-2 md:p-6 overflow-y-auto">
-          <div className="bg-white dark:bg-[#0B1120] w-full max-w-[1460px] h-[94vh] overflow-hidden flex flex-col rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 my-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 dark:bg-black/70 backdrop-blur-md p-2 md:p-6 overflow-y-auto">
+          <div className="ios-glass-floating w-full max-w-[1460px] h-[94vh] overflow-hidden flex flex-col rounded-3xl my-auto">
             {/* Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex justify-between items-start bg-slate-50/90 dark:bg-[#070B14] shrink-0">
+            <div className="p-4 sm:p-5 border-b border-white/60 dark:border-white/10 flex justify-between items-start bg-white/40 dark:bg-white/[0.03] shrink-0">
               <div className="space-y-1 pr-6 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30">
@@ -2109,11 +2114,11 @@ export default function Dashboard() {
             </div>
 
             {/* Modal Body */}
-            <div className="flex-1 min-h-0 overflow-hidden p-4 sm:p-5 bg-slate-100/70 dark:bg-[#090E1B]">
+            <div className="flex-1 min-h-0 overflow-hidden p-4 sm:p-5 bg-white/15 dark:bg-black/15">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 h-full min-h-0">
                 {/* Left Column: Certified Evidence PDF / Extracted Text Viewer */}
-                <div className="flex flex-col h-full min-h-0 bg-white dark:bg-[#0D1322] rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-                  <div className="p-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#11192E] flex justify-between items-center gap-2 flex-wrap">
+                <div className="flex flex-col h-full min-h-0 ios-glass-card rounded-2xl overflow-hidden">
+                  <div className="p-3 border-b border-white/60 dark:border-white/10 bg-white/40 dark:bg-white/[0.03] flex justify-between items-center gap-2 flex-wrap">
                     <div className="flex items-center gap-2 px-1">
                       <FileText className="h-4 w-4 text-blue-600 dark:text-cyan-400" />
                       <h3 className="text-sm font-bold text-slate-800 dark:text-white">
@@ -2199,8 +2204,8 @@ export default function Dashboard() {
                 {/* Right Column: AI Analysis + CMS Matching + Advocate Sign-off */}
                 <div className="h-full min-h-0 space-y-4 overflow-y-auto pr-1 pb-4">
                   {/* AI Impact & Analysis */}
-                  <div className="bg-white dark:bg-[#0D1322] rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-                    <div className="p-3.5 border-b border-slate-100 dark:border-slate-800 bg-blue-50/70 dark:bg-[#11192E] flex items-center justify-between">
+                  <div className="ios-glass-card rounded-2xl overflow-hidden">
+                    <div className="p-3.5 border-b border-white/60 dark:border-white/10 bg-blue-500/10 dark:bg-cyan-500/10 flex items-center justify-between">
                       <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                         <Activity className="h-4 w-4 text-blue-700 dark:text-cyan-400" /> AI Impact & Practical Analysis
                       </h3>
@@ -2216,7 +2221,7 @@ export default function Dashboard() {
                             <span className="block font-bold text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
                               What Happened
                             </span>
-                            <p className="leading-relaxed bg-slate-50 dark:bg-[#080D1A] p-3 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 font-medium">
+                            <p className="leading-relaxed ios-glass-sub p-3 rounded-xl text-slate-800 dark:text-slate-200 font-medium">
                               {selectedDoc.impact_note.what_happened}
                             </p>
                           </div>
@@ -2226,7 +2231,7 @@ export default function Dashboard() {
                               <span className="block font-bold text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                 Legal Status
                               </span>
-                              <div className="p-2.5 bg-slate-50 dark:bg-[#080D1A] rounded-lg border border-slate-200 dark:border-slate-800 font-bold text-blue-900 dark:text-cyan-300 text-[11px]">
+                              <div className="p-2.5 ios-glass-sub rounded-xl font-bold text-blue-900 dark:text-cyan-300 text-[11px]">
                                 {selectedDoc.impact_note.legal_status || "Binding Precedent"}
                               </div>
                             </div>
@@ -2235,7 +2240,7 @@ export default function Dashboard() {
                                 Authority Detail
                               </span>
                               <div
-                                className="p-2.5 bg-slate-50 dark:bg-[#080D1A] rounded-lg border border-slate-200 dark:border-slate-800 font-bold text-slate-800 dark:text-slate-200 text-[11px] truncate"
+                                className="p-2.5 ios-glass-sub rounded-xl font-bold text-slate-800 dark:text-slate-200 text-[11px] truncate"
                                 title={selectedDoc.impact_note.authority_detail}
                               >
                                 {selectedDoc.impact_note.authority_detail || selectedDoc.authority}
@@ -2247,7 +2252,7 @@ export default function Dashboard() {
                             <span className="block font-bold text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
                               What Changed (Legal Position Shift)
                             </span>
-                            <p className="leading-relaxed bg-blue-50/60 dark:bg-blue-950/35 p-3 rounded-lg border border-blue-200 dark:border-blue-500/30 text-blue-950 dark:text-blue-100 font-medium">
+                            <p className="leading-relaxed bg-blue-50/60 dark:bg-blue-950/35 p-3 rounded-xl border border-blue-200/80 dark:border-blue-500/30 text-blue-950 dark:text-blue-100 font-medium">
                               {selectedDoc.impact_note.what_changed ||
                                 "Clarifies statutory boundaries for cyber freeze and lien orders."}
                             </p>
@@ -2257,7 +2262,7 @@ export default function Dashboard() {
                             <span className="block font-bold text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
                               Practical Relevance
                             </span>
-                            <p className="leading-relaxed bg-slate-50 dark:bg-[#080D1A] p-3 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 font-medium">
+                            <p className="leading-relaxed ios-glass-sub p-3 rounded-xl text-slate-800 dark:text-slate-200 font-medium">
                               {selectedDoc.impact_note.practical_relevance}
                             </p>
                           </div>
@@ -2301,8 +2306,8 @@ export default function Dashboard() {
                   </div>
 
                   {/* Matched Firm Matters */}
-                  <div className="bg-white dark:bg-[#0D1322] rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-                    <div className="p-3.5 border-b border-slate-100 dark:border-slate-800 bg-indigo-50/70 dark:bg-[#11192E] flex justify-between items-start gap-2">
+                  <div className="ios-glass-card rounded-2xl overflow-hidden">
+                    <div className="p-3.5 border-b border-white/60 dark:border-white/10 bg-indigo-500/10 dark:bg-indigo-500/15 flex justify-between items-start gap-2">
                       <div>
                         <h3 className="text-xs font-bold text-indigo-950 dark:text-white flex items-center gap-1.5">
                           <Briefcase className="h-4 w-4 text-indigo-600 dark:text-indigo-400" /> Matched Client
@@ -2328,7 +2333,7 @@ export default function Dashboard() {
                       ).map((matter) => (
                         <div
                           key={matter.id}
-                          className="p-3 bg-slate-50 dark:bg-[#080D1A] rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-3"
+                          className="p-3 ios-glass-sub rounded-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-3"
                         >
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5 flex-wrap">
@@ -2438,8 +2443,8 @@ export default function Dashboard() {
                     const showForm = !latestReview || isEditingReview;
 
                     return (
-                      <div className="bg-white dark:bg-[#0D1322] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-3.5">
+                      <div className="ios-glass-card p-4 sm:p-5 rounded-2xl">
+                        <div className="flex items-center justify-between pb-3 border-b border-white/60 dark:border-white/10 mb-3.5">
                           <h3 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5 uppercase tracking-wider">
                             <Scale className="h-4 w-4 text-blue-700 dark:text-cyan-400" /> Lawyer Validation & Audit
                             Sign-Off
@@ -2603,9 +2608,9 @@ export default function Dashboard() {
 
       {/* Client Advisory Email Modal */}
       {generatedAlert && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-[#0D1322] w-full max-w-3xl overflow-hidden flex flex-col rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800">
-            <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-blue-50 dark:bg-[#11192E] flex justify-between items-center">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 dark:bg-black/70 backdrop-blur-md p-4">
+          <div className="ios-glass-floating w-full max-w-3xl overflow-hidden flex flex-col rounded-3xl">
+            <div className="p-4 border-b border-white/60 dark:border-white/10 bg-blue-500/10 dark:bg-cyan-500/10 flex justify-between items-center">
               <h3 className="font-bold text-blue-900 dark:text-white text-sm flex items-center gap-2">
                 <Send className="h-4 w-4 text-blue-600 dark:text-cyan-400" /> Client Advisory Draft
               </h3>
@@ -2662,9 +2667,9 @@ export default function Dashboard() {
 
       {/* Gemini API Key Configuration Modal */}
       {isConfigModalOpen && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-[#0D1322] w-full max-w-2xl overflow-hidden flex flex-col rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800">
-            <div className="p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#070B14] text-slate-900 dark:text-white flex justify-between items-center">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/50 dark:bg-black/70 backdrop-blur-md p-4">
+          <div className="ios-glass-floating w-full max-w-2xl overflow-hidden flex flex-col rounded-3xl">
+            <div className="p-5 border-b border-white/60 dark:border-white/10 bg-white/40 dark:bg-white/[0.03] text-slate-900 dark:text-white flex justify-between items-center">
               <div className="flex items-center gap-3">
                 <div className="bg-amber-500/15 p-2.5 rounded-xl border border-amber-400/30">
                   <Key className="h-5 w-5 text-amber-500 dark:text-amber-400" />
@@ -2814,9 +2819,9 @@ export default function Dashboard() {
 
       {/* Interactive New User Guide & Workflow Modal */}
       {isGuideOpen && (
-        <div className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-[#0D1322] w-full max-w-4xl max-h-[88vh] overflow-hidden flex flex-col rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800">
-            <div className="p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#070B14] flex justify-between items-center">
+        <div className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/50 dark:bg-black/70 backdrop-blur-md p-4">
+          <div className="ios-glass-floating w-full max-w-4xl max-h-[88vh] overflow-hidden flex flex-col rounded-3xl">
+            <div className="p-5 border-b border-white/60 dark:border-white/10 bg-white/40 dark:bg-white/[0.03] flex justify-between items-center">
               <div className="flex items-center gap-3">
                 <div className="bg-blue-500/15 dark:bg-cyan-500/15 p-2.5 rounded-xl border border-blue-300/40 dark:border-cyan-400/30">
                   <BookOpen className="h-5 w-5 text-blue-600 dark:text-cyan-400" />
@@ -3007,7 +3012,7 @@ function StatCard({
 
   return (
     <div
-      className={`rounded-2xl border border-slate-200/90 dark:border-slate-800/90 ${topLine} bg-white/95 dark:bg-[#0D1322]/90 shadow-xs dark:shadow-lg dark:shadow-black/25 hover:shadow-md transition-all px-4 py-3 flex items-center justify-between gap-3`}
+      className={`rounded-3xl ios-glass-card ${topLine} hover:scale-[1.01] transition-all px-4 py-3.5 flex items-center justify-between gap-3`}
     >
       <div className="min-w-0">
         <span className="block tracking-wider text-[10px] font-extrabold text-slate-400 dark:text-slate-400 uppercase truncate">
@@ -3053,7 +3058,7 @@ function EnhancedFeedItem({
   const whatChanged = doc.impact_note?.what_changed || doc.impact_note?.what_happened || "";
 
   return (
-    <div className="p-4 border border-slate-200/90 dark:border-slate-800 rounded-xl bg-white dark:bg-[#10182B] hover:border-blue-400 dark:hover:border-cyan-500/50 hover:shadow-md transition-all space-y-2.5 group">
+    <div className="p-4 rounded-2xl ios-glass-card hover:border-blue-400/60 dark:hover:border-cyan-400/50 transition-all space-y-2.5 group">
       <div className="flex justify-between items-start gap-3">
         <div className="flex items-center gap-2 flex-wrap">
           <GripVertical

@@ -65,28 +65,28 @@ export function PremiumDropdown({
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer select-none ${
-          fullWidth ? "w-full" : "min-w-[148px]"
+        className={`flex items-center justify-between gap-2 px-3.5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer select-none active:scale-[0.98] ${
+          fullWidth ? "w-full rounded-2xl" : "min-w-[148px]"
         } ${
           open
-            ? "bg-white dark:bg-[#131C33] border-cyan-500/70 ring-2 ring-cyan-500/20 text-slate-900 dark:text-white shadow-sm"
+            ? "ios-glass-pill ring-2 ring-blue-500/35 dark:ring-cyan-400/40 text-slate-900 dark:text-white shadow-md"
             : isFiltered
-            ? "bg-blue-50/80 dark:bg-cyan-950/40 border-blue-300 dark:border-cyan-500/40 text-blue-900 dark:text-cyan-200 hover:border-blue-400 dark:hover:border-cyan-400/60"
-            : "bg-slate-50/90 dark:bg-[#0B1120] border-slate-200/90 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-[#11192E] hover:border-slate-300 dark:hover:border-slate-700"
+            ? "bg-blue-500/15 dark:bg-cyan-400/15 backdrop-blur-xl border border-blue-400/50 dark:border-cyan-400/40 text-blue-900 dark:text-cyan-200 hover:bg-blue-500/20 shadow-xs"
+            : "ios-glass-pill text-slate-700 dark:text-slate-100 hover:brightness-105"
         }`}
       >
         <span className="flex items-center gap-2 truncate">
-          {icon && <span className="shrink-0 opacity-80">{icon}</span>}
+          {icon && <span className="shrink-0 opacity-85">{icon}</span>}
           {prefixLabel && (
-            <span className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold">
+            <span className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-400 font-bold">
               {prefixLabel}
             </span>
           )}
           <span className="truncate">{selected?.label}</span>
         </span>
         <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-500 transition-transform duration-200 ${
-            open ? "rotate-180 text-cyan-600 dark:text-cyan-400" : ""
+          className={`h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-400 transition-transform duration-200 ${
+            open ? "rotate-180 text-blue-600 dark:text-cyan-400" : ""
           }`}
         />
       </button>
@@ -97,8 +97,8 @@ export function PremiumDropdown({
           className={`absolute ${
             align === "right" ? "right-0" : "left-0"
           } top-full mt-2 z-50 ${
-            fullWidth ? "w-full" : "min-w-[248px]"
-          } rounded-xl border border-slate-200/95 dark:border-slate-700/80 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-xl shadow-2xl shadow-slate-900/15 dark:shadow-black/60 p-1.5 animate-in fade-in zoom-in-95 duration-150`}
+            fullWidth ? "w-full" : "min-w-[254px]"
+          } rounded-2xl ios-glass-floating p-1.5 animate-in fade-in zoom-in-95 duration-150`}
         >
           <div className="max-h-64 overflow-y-auto space-y-0.5">
             {options.map((opt) => {
