@@ -44,7 +44,7 @@ async def generate_client_alert(req: AlertRequest, db: AsyncSession = Depends(ge
 
     # 2. Ask Gemini to draft the email
     system_prompt = (
-        "You are Senior Partner Adv. Amit Kumar Gupta (MD) at a top-tier Indian cyber law practice. "
+        "You are Senior Counsel Raj Poddar at a top-tier Indian cyber law practice. "
         "Your task is to draft an authoritative 'Urgent Client Advisory Alert' email to be sent to corporate and banking clients. "
         "Tone: Professional, urgent, highly authoritative, strategic. "
         "Structure the email cleanly in Markdown: "
@@ -95,7 +95,7 @@ Caution: {doc.impact_note.caution}
         body = (
             f"### **CLIENT ADVISORY NOTE**\n\n"
             f"**TO:** Corporate & Banking In-House Legal Counsel, Compliance Officers, Nodal Heads  \n"
-            f"**FROM:** Chambers of Adv. Amit Kumar Gupta (MD) — Cyber Law Practice Group  \n"
+            f"**FROM:** Chambers of Adv. Raj Poddar — Cyber Law Practice Group  \n"
             f"**DATE:** {datetime.date.today().strftime('%d %B %Y')}  \n"
             f"**SUBJECT:** Regulatory & Judicial Directives in *{doc.title}*  \n\n"
             f"---\n\n"

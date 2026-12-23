@@ -145,7 +145,7 @@ class DocumentListResponse(BaseModel):
 
 class ReviewCreate(BaseModel):
     document_id: Optional[uuid.UUID] = None
-    reviewer_name: str = "Adv. Amit Kumar Gupta (MD)"
+    reviewer_name: str = "Raj Poddar"
     decision: ReviewDecision
     notes: Optional[str] = None
     matter_reference: Optional[str] = None

@@ -750,18 +750,22 @@ async def submit_review(
     review_in: ReviewCreate,
     db: AsyncSession = Depends(get_db)
 ) -> Any:
-    """Submit lawyer review decision for a document."""
-    result = await db.execute(select(Document).where(Document.id == id))
+    """Submit or update lawyer review decision for a document (preserves audit trail)."""
+    result = await db.execute(
+        select(Document).options(selectinload(Document.reviews)).where(Document.id == id)
+    )
     doc = result.scalar_one_or_none()
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
 
+    prev_decision = doc.reviews[0].decision if doc.reviews else None
     review = LawyerReview(
         document_id=id,
         reviewer_name=review_in.reviewer_name,
         decision=review_in.decision,
         notes=review_in.notes,
         matter_reference=review_in.matter_reference,
+        previous_decision=prev_decision,
     )
     doc.status = DocumentStatus.REVIEWED
     db.add(review)

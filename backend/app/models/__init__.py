@@ -150,7 +150,7 @@ class Document(Base):
     source = relationship("Source", back_populates="documents")
     classification = relationship("Classification", back_populates="document", uselist=False, lazy="selectin")
     impact_note = relationship("ImpactNote", back_populates="document", uselist=False, lazy="selectin")
-    reviews = relationship("LawyerReview", back_populates="document", lazy="selectin")
+    reviews = relationship("LawyerReview", back_populates="document", order_by="LawyerReview.reviewed_at.desc()", lazy="selectin")
     chunks = relationship("DocumentChunk", back_populates="document", cascade="all, delete-orphan", lazy="select")
     newer_version = relationship("Document", foreign_keys=[superseded_by_id], remote_side="Document.id")
 
