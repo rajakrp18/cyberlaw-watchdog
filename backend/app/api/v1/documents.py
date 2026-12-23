@@ -476,7 +476,8 @@ async def trigger_sync(db: AsyncSession = Depends(get_db)) -> Any:
             db.add(src)
             await db.flush()
 
-        doc_date = item.get("retrieval_date", datetime.datetime.utcnow())
+        now_utc = datetime.datetime.utcnow()
+        pub_date = item.get("retrieval_date")
         doc = Document(
             id=uuid.uuid4(),
             source_id=src.id,
@@ -488,9 +489,10 @@ async def trigger_sync(db: AsyncSession = Depends(get_db)) -> Any:
             summary=item["what_happened"],
             content_hash=item["content_hash"],
             status=DocumentStatus.PENDING_REVIEW,
-            retrieval_date=doc_date,
-            created_at=doc_date,
-            updated_at=datetime.datetime.utcnow()
+            publication_date=pub_date,
+            retrieval_date=now_utc,
+            created_at=now_utc,
+            updated_at=now_utc,
         )
         db.add(doc)
         await db.flush()
@@ -522,12 +524,12 @@ async def trigger_sync(db: AsyncSession = Depends(get_db)) -> Any:
             break
 
     # 2. Ingest real-time intelligence from live RSS feeds (Bar & Bench, Google News Legal)
-    if len(newly_ingested) < 2:
+    if len(newly_ingested) < 5:
         try:
             scraper = LegalNewsRSSScraper()
-            scraped_docs = await asyncio.wait_for(scraper.run(), timeout=5.0)
+            scraped_docs = await asyncio.wait_for(scraper.run(), timeout=8.0)
             for sdoc in scraped_docs:
-                if len(newly_ingested) >= 3:
+                if len(newly_ingested) >= 5:
                     break
 
                 res = await db.execute(select(Document).where(Document.content_hash == sdoc.content_hash))
@@ -547,7 +549,7 @@ async def trigger_sync(db: AsyncSession = Depends(get_db)) -> Any:
                     db.add(src)
                     await db.flush()
 
-                doc_date = sdoc.publication_date or datetime.datetime.utcnow()
+                now_utc = datetime.datetime.utcnow()
                 doc = Document(
                     id=uuid.uuid4(),
                     source_id=src.id,
@@ -559,9 +561,10 @@ async def trigger_sync(db: AsyncSession = Depends(get_db)) -> Any:
                     summary=sdoc.title,
                     content_hash=sdoc.content_hash,
                     status=DocumentStatus.PENDING_REVIEW,
-                    retrieval_date=doc_date,
-                    created_at=doc_date,
-                    updated_at=datetime.datetime.utcnow()
+                    publication_date=sdoc.publication_date,
+                    retrieval_date=now_utc,
+                    created_at=now_utc,
+                    updated_at=now_utc,
                 )
                 db.add(doc)
                 await db.flush()
@@ -611,6 +614,7 @@ async def trigger_sync(db: AsyncSession = Depends(get_db)) -> Any:
         "status": "success",
         "message": msg,
         "new_ingested": len(newly_ingested),
+        "new_doc_ids": [str(d.id) for d in newly_ingested],
         "latest_title": newly_ingested[-1].title if newly_ingested else None,
         "active_sources": active_sources,
         "total_documents": total,
@@ -642,9 +646,17 @@ class TaskResponse(BaseModel):
 
 @router.get("/", response_model=DocumentListResponse)
 async def list_documents(
-    skip: int = 0, limit: int = 200, db: AsyncSession = Depends(get_db)
+    skip: int = 0,
+    limit: int = 200,
+    sort_by: str = "ingested",
+    db: AsyncSession = Depends(get_db),
 ) -> Any:
     """Retrieve documents with classification, impact note, and reviews."""
+    order_clauses = (
+        (func.coalesce(Document.publication_date, Document.created_at).desc(), Document.created_at.desc())
+        if sort_by == "published"
+        else (func.coalesce(Document.retrieval_date, Document.created_at).desc(), Document.created_at.desc())
+    )
     result = await db.execute(
         select(Document)
         .options(
@@ -652,7 +664,7 @@ async def list_documents(
             selectinload(Document.impact_note),
             selectinload(Document.reviews),
         )
-        .order_by(Document.created_at.desc())
+        .order_by(*order_clauses)
         .offset(skip)
         .limit(limit)
     )

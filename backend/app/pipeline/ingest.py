@@ -192,7 +192,8 @@ async def run_ingestion_cycle():
                 flagged = False
                 flag_reason = None
 
-            pub_dt = getattr(doc_data, "publication_date", None) or datetime.utcnow()
+            pub_dt = getattr(doc_data, "publication_date", None)
+            ingested_now = datetime.utcnow()
             new_doc = Document(
                 id=doc_id,
                 source_id=source_id,
@@ -203,8 +204,9 @@ async def run_ingestion_cycle():
                 raw_text=doc_data.raw_text,
                 summary=what_happened,
                 content_hash=doc_data.content_hash,
-                retrieval_date=pub_dt,
-                created_at=pub_dt,
+                publication_date=pub_dt,
+                retrieval_date=ingested_now,
+                created_at=ingested_now,
                 status=DocumentStatus.PENDING_REVIEW,
             )
             session.add(new_doc)

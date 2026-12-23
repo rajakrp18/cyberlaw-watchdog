@@ -40,6 +40,8 @@ import {
   Download,
   GripVertical,
   Pin,
+  ArrowUpDown,
+  Clock,
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { PremiumDropdown, DropdownOption } from "@/components/PremiumDropdown";
@@ -236,10 +238,36 @@ const AUTHORITY_OPTIONS: DropdownOption[] = [
 
 const DATE_OPTIONS: DropdownOption[] = [
   { value: "ALL", label: "All Dates", sublabel: "Complete indexed archive" },
-  { value: "TODAY", label: "Today", sublabel: "Latest 24-hour developments" },
+  { value: "2HOURS", label: "Last 2 Hours", sublabel: "Freshly ingested & synced items" },
+  { value: "6HOURS", label: "Last 6 Hours", sublabel: "Recent additions today" },
+  { value: "TODAY", label: "Today", sublabel: "All developments from today" },
   { value: "7DAYS", label: "Past 7 Days", sublabel: "Weekly regulatory delta" },
   { value: "30DAYS", label: "Past 30 Days", sublabel: "Monthly digest" },
 ];
+
+const SORT_OPTIONS: DropdownOption[] = [
+  { value: "INGESTED", label: "Sort: Newest Added", sublabel: "Show freshly discovered items first" },
+  { value: "PUBLISHED", label: "Sort: Article / Order Date", sublabel: "Order by original court or news date" },
+  { value: "PRIORITY", label: "Sort: Critical First (P0)", sublabel: "Urgent orders first, then newest" },
+];
+
+function parseUtcDate(value?: string | null): Date {
+  if (!value) return new Date();
+  const s = String(value).trim();
+  const normalized = s.includes("T") ? s : s.replace(" ", "T");
+  const hasTz = /(Z|[+-]\d{2}:?\d{2})$/i.test(normalized);
+  const dt = new Date(hasTz ? normalized : `${normalized}Z`);
+  return Number.isNaN(dt.getTime()) ? new Date(value) : dt;
+}
+
+function formatDateTimeIst(value?: string | null) {
+  const dt = parseUtcDate(value);
+  return {
+    date: dt.toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" }),
+    time: dt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }).toUpperCase(),
+    dt,
+  };
+}
 
 const REVIEW_DECISION_OPTIONS: DropdownOption[] = [
   { value: "APPROVED_TO_KNOWLEDGE_BASE", label: "Approved to Knowledge Base", sublabel: "Promote to precedent RAG index" },
@@ -350,11 +378,13 @@ export default function Dashboard() {
   const [viewMode, setViewMode] = useState<"text" | "pdf">("pdf");
   const [displayView, setDisplayView] = useState<"cards" | "table">("table");
 
-  // Search & Filter State
+  // Search, Filter & Sort State
   const [searchQuery, setSearchQuery] = useState("");
   const [filterPriority, setFilterPriority] = useState<string>("ALL");
   const [filterAuthority, setFilterAuthority] = useState<string>("ALL");
   const [filterDate, setFilterDate] = useState<string>("ALL");
+  const [sortBy, setSortBy] = useState<string>("INGESTED");
+  const [justIngestedIds, setJustIngestedIds] = useState<string[]>([]);
 
   // Lawyer Review State
   const [reviewerName, setReviewerName] = useState("Raj Poddar");
@@ -478,25 +508,26 @@ export default function Dashboard() {
     }
   };
 
-  const fetchDocuments = (retryCount = 0) => {
-    fetch(`${getApiBase()}/api/v1/documents/?limit=200`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data && data.items && data.items.length > 0) {
-          setDocuments(data.items);
-          setSelectedDoc((prev: any) =>
-            prev ? data.items.find((d: any) => d.id === prev.id) || prev : null
-          );
-        } else if (retryCount < 5) {
-          setTimeout(() => fetchDocuments(retryCount + 1), 1500);
-        }
-      })
-      .catch((err) => {
-        console.warn("Backend still initializing, retrying fetch in 1.5s...", err);
-        if (retryCount < 5) {
-          setTimeout(() => fetchDocuments(retryCount + 1), 1500);
-        }
-      });
+  const fetchDocuments = async (retryCount = 0): Promise<any[]> => {
+    try {
+      const res = await fetch(`${getApiBase()}/api/v1/documents/?limit=200&sort_by=${sortBy === "PUBLISHED" ? "published" : "ingested"}`);
+      const data = await res.json();
+      if (data && data.items && data.items.length > 0) {
+        setDocuments(data.items);
+        setSelectedDoc((prev: any) =>
+          prev ? data.items.find((d: any) => d.id === prev.id) || prev : null
+        );
+        return data.items;
+      } else if (retryCount < 5) {
+        setTimeout(() => fetchDocuments(retryCount + 1), 1500);
+      }
+    } catch (err) {
+      console.warn("Backend still initializing, retrying fetch in 1.5s...", err);
+      if (retryCount < 5) {
+        setTimeout(() => fetchDocuments(retryCount + 1), 1500);
+      }
+    }
+    return [];
   };
 
   const handleRefreshFeed = async () => {
@@ -506,15 +537,25 @@ export default function Dashboard() {
         method: "POST",
       });
       const data = await res.json();
-      await fetchDocuments();
+      const refreshedItems = await fetchDocuments();
       setLastSyncTime(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
       if (data.new_ingested && data.new_ingested > 0) {
+        setJustIngestedIds(data.new_doc_ids || []);
+        setSortBy("INGESTED");
+        setFilterDate("ALL");
+        setCurrentPage(1);
         setSyncBanner(
-          `Ingested ${data.new_ingested} new ruling(s): "${data.latest_title?.slice(0, 52)}..." • Total: ${data.total_documents} records`
+          `Ingested ${data.new_ingested} new ruling(s) at top (#1): "${data.latest_title?.slice(0, 52)}..." • Total: ${data.total_documents} records`
         );
       } else {
+        const sixHoursAgo = Date.now() - 6 * 3600 * 1000;
+        const recentCount = refreshedItems.filter(
+          (d: any) => parseUtcDate(d.retrieval_date || d.created_at).getTime() >= sixHoursAgo
+        ).length;
+        const recentSuffix =
+          recentCount > 0 ? ` • ${recentCount} added in last 6h shown at top` : "";
         setSyncBanner(
-          `Feed synchronized • ${data.active_sources || 8} authoritative sources verified (${data.total_documents} records)`
+          `Feed synchronized • ${data.active_sources || 8} authoritative sources verified (${data.total_documents} records${recentSuffix})`
         );
       }
       setTimeout(() => setSyncBanner(null), 5000);
@@ -763,44 +804,80 @@ export default function Dashboard() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, filterPriority, filterAuthority, filterDate]);
+  }, [searchQuery, filterPriority, filterAuthority, filterDate, sortBy]);
 
-  const filteredDocs = documents.filter((doc) => {
-    const docTags = doc.classification?.tags || doc.classification?.tags_json || [];
-    const pScore = doc.classification?.relevance_score || "Unscored";
-    const authority = doc.authority || "";
-    const docDate = new Date(doc.retrieval_date || doc.created_at);
+  const isRecentlyAdded = (doc: any) => {
+    if (justIngestedIds.includes(String(doc.id))) return true;
+    const addedMs = parseUtcDate(doc.retrieval_date || doc.created_at).getTime();
+    return Date.now() - addedMs <= 6 * 3600 * 1000;
+  };
 
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const matchTitle = doc.title.toLowerCase().includes(q);
-      const matchAuth = authority.toLowerCase().includes(q);
-      const matchTags = docTags.some((t: string) => t.toLowerCase().includes(q));
-      const matchRaw = (doc.raw_text || "").toLowerCase().includes(q);
-      if (!matchTitle && !matchAuth && !matchTags && !matchRaw) return false;
-    }
+  const filteredDocs = documents
+    .filter((doc) => {
+      const docTags = doc.classification?.tags || doc.classification?.tags_json || [];
+      const pScore = doc.classification?.relevance_score || "Unscored";
+      const authority = doc.authority || "";
+      const basisRaw =
+        sortBy === "PUBLISHED"
+          ? doc.publication_date || doc.retrieval_date || doc.created_at
+          : doc.retrieval_date || doc.created_at;
+      const docDate = parseUtcDate(basisRaw);
+      const docMs = docDate.getTime();
+      const nowMs = Date.now();
 
-    if (filterPriority !== "ALL" && pScore !== filterPriority) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchTitle = doc.title.toLowerCase().includes(q);
+        const matchAuth = authority.toLowerCase().includes(q);
+        const matchTags = docTags.some((t: string) => t.toLowerCase().includes(q));
+        const matchRaw = (doc.raw_text || "").toLowerCase().includes(q);
+        if (!matchTitle && !matchAuth && !matchTags && !matchRaw) return false;
+      }
 
-    if (filterAuthority !== "ALL" && !authority.toLowerCase().includes(filterAuthority.toLowerCase())) {
-      return false;
-    }
+      if (filterPriority !== "ALL" && pScore !== filterPriority) return false;
 
-    if (filterDate === "TODAY") {
-      const today = new Date().toDateString();
-      if (docDate.toDateString() !== today) return false;
-    } else if (filterDate === "7DAYS") {
-      const past7 = new Date();
-      past7.setDate(past7.getDate() - 7);
-      if (docDate < past7) return false;
-    } else if (filterDate === "30DAYS") {
-      const past30 = new Date();
-      past30.setDate(past30.getDate() - 30);
-      if (docDate < past30) return false;
-    }
+      if (filterAuthority !== "ALL" && !authority.toLowerCase().includes(filterAuthority.toLowerCase())) {
+        return false;
+      }
 
-    return true;
-  });
+      if (filterDate === "2HOURS") {
+        if (nowMs - docMs > 2 * 3600 * 1000) return false;
+      } else if (filterDate === "6HOURS") {
+        if (nowMs - docMs > 6 * 3600 * 1000) return false;
+      } else if (filterDate === "TODAY") {
+        const today = new Date().toDateString();
+        if (docDate.toDateString() !== today) return false;
+      } else if (filterDate === "7DAYS") {
+        const past7 = new Date();
+        past7.setDate(past7.getDate() - 7);
+        if (docDate < past7) return false;
+      } else if (filterDate === "30DAYS") {
+        const past30 = new Date();
+        past30.setDate(past30.getDate() - 30);
+        if (docDate < past30) return false;
+      }
+
+      return true;
+    })
+    .sort((a, b) => {
+      if (sortBy === "PRIORITY") {
+        const rank: Record<string, number> = { P0: 0, P1: 1, P2: 2, P3: 3 };
+        const ra = rank[a.classification?.relevance_score || "P2"] ?? 9;
+        const rb = rank[b.classification?.relevance_score || "P2"] ?? 9;
+        if (ra !== rb) return ra - rb;
+      }
+      const dateA = parseUtcDate(
+        sortBy === "PUBLISHED"
+          ? a.publication_date || a.retrieval_date || a.created_at
+          : a.retrieval_date || a.created_at
+      ).getTime();
+      const dateB = parseUtcDate(
+        sortBy === "PUBLISHED"
+          ? b.publication_date || b.retrieval_date || b.created_at
+          : b.retrieval_date || b.created_at
+      ).getTime();
+      return dateB - dateA;
+    });
 
   const totalPages = Math.ceil(filteredDocs.length / itemsPerPage) || 1;
   const startIndex = (currentPage - 1) * itemsPerPage;
@@ -1009,13 +1086,22 @@ export default function Dashboard() {
                 align="right"
               />
 
-              {hasActiveFilters && (
+              <PremiumDropdown
+                value={sortBy}
+                onChange={setSortBy}
+                options={SORT_OPTIONS}
+                icon={<ArrowUpDown className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" />}
+                align="right"
+              />
+
+              {(hasActiveFilters || sortBy !== "INGESTED") && (
                 <button
                   onClick={() => {
                     setSearchQuery("");
                     setFilterPriority("ALL");
                     setFilterAuthority("ALL");
                     setFilterDate("ALL");
+                    setSortBy("INGESTED");
                   }}
                   className="text-[11px] font-bold text-rose-600 dark:text-rose-300 ios-glass-pill hover:bg-rose-500/15 px-3 py-1.5 rounded-full transition cursor-pointer"
                 >
@@ -1101,6 +1187,7 @@ export default function Dashboard() {
                         tags={tags}
                         matchedMatters={matched}
                         index={idx + 1}
+                        isNew={isRecentlyAdded(doc)}
                         onAnalyzeInCopilot={(d) => handleAnalyzeDocInCopilot(d)}
                       />
                     </div>
@@ -1237,7 +1324,9 @@ export default function Dashboard() {
                     <th className="py-2.5 px-3">Title & Legal Instrument</th>
                     <th className="py-2.5 px-3">Authority & Registry</th>
                     <th className="py-2.5 px-3">Doc Type</th>
-                    <th className="py-2.5 px-3">Date</th>
+                    <th className="py-2.5 px-3">
+                      {sortBy === "PUBLISHED" ? "Published Date" : "Added (Date & Time)"}
+                    </th>
                     <th className="py-2.5 px-3">Topic Tags</th>
                     <th className="py-2.5 px-3 text-center">Priority</th>
                     <th className="py-2.5 px-3">Matched Matters</th>
@@ -1250,10 +1339,11 @@ export default function Dashboard() {
                     const tags = doc.classification?.tags || doc.classification?.tags_json || [];
                     const matched = getMatchedMatters(tags);
                     const isReviewed = doc.status === "REVIEWED";
-                    const formattedDate = new Date(doc.retrieval_date || doc.created_at).toLocaleDateString(
-                      "en-IN",
-                      { day: "2-digit", month: "2-digit", year: "numeric" }
-                    );
+                    const addedFmt = formatDateTimeIst(doc.retrieval_date || doc.created_at);
+                    const pubFmt = doc.publication_date ? formatDateTimeIst(doc.publication_date) : null;
+                    const primaryFmt = sortBy === "PUBLISHED" && pubFmt ? pubFmt : addedFmt;
+                    const showPubSub = Boolean(pubFmt && pubFmt.date !== addedFmt.date);
+                    const isNewItem = isRecentlyAdded(doc);
                     const docPdfUrl = `${getApiBase()}/api/v1/documents/${doc.id}/pdf`;
 
                     return (
@@ -1278,15 +1368,25 @@ export default function Dashboard() {
                         </td>
 
                         <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-slate-100 max-w-[300px]">
-                          <div
-                            className="truncate cursor-pointer hover:text-blue-600 dark:hover:text-cyan-400 transition-colors"
-                            onClick={() => {
-                              setSelectedDoc(doc);
-                              setViewMode("pdf");
-                            }}
-                            title={doc.title}
-                          >
-                            {doc.title}
+                          <div className="flex items-center gap-1.5">
+                            {isNewItem && (
+                              <span
+                                className="px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-wider uppercase bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-400/40 shrink-0"
+                                title={`Newly added on ${addedFmt.date} at ${addedFmt.time}`}
+                              >
+                                NEW
+                              </span>
+                            )}
+                            <div
+                              className="truncate cursor-pointer hover:text-blue-600 dark:hover:text-cyan-400 transition-colors"
+                              onClick={() => {
+                                setSelectedDoc(doc);
+                                setViewMode("pdf");
+                              }}
+                              title={doc.title}
+                            >
+                              {doc.title}
+                            </div>
                           </div>
                           <div className="flex items-center gap-1.5 mt-1">
                             <a
@@ -1376,8 +1476,22 @@ export default function Dashboard() {
                           </span>
                         </td>
 
-                        <td className="py-2.5 px-3 whitespace-nowrap text-slate-500 dark:text-slate-400 font-mono text-[11px] tabular-nums">
-                          {formattedDate}
+                        <td className="py-2.5 px-3 whitespace-nowrap font-mono text-[11px] tabular-nums">
+                          <div className="text-slate-700 dark:text-slate-200 font-semibold">
+                            {primaryFmt.date}
+                          </div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
+                            <Clock className="h-2.5 w-2.5 opacity-75 shrink-0" />
+                            <span>{primaryFmt.time}</span>
+                            {showPubSub && sortBy !== "PUBLISHED" && (
+                              <span
+                                className="ml-1 text-[9px] bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-slate-300 px-1 rounded"
+                                title={`Original article / order date: ${pubFmt?.date}`}
+                              >
+                                Pub {pubFmt?.date.slice(0, 5)}
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         <td className="py-2.5 px-3">
@@ -2038,10 +2152,24 @@ export default function Dashboard() {
                   {selectedDoc.title}
                 </h2>
                 <div className="flex items-center gap-2.5 text-xs font-medium text-slate-500 dark:text-slate-400 pt-1.5 flex-wrap">
-                  <span>
-                    Retrieval Date:{" "}
-                    {new Date(selectedDoc.retrieval_date || selectedDoc.created_at).toLocaleDateString("en-IN")}
-                  </span>
+                  {(() => {
+                    const mAdded = formatDateTimeIst(selectedDoc.retrieval_date || selectedDoc.created_at);
+                    const mPub = selectedDoc.publication_date
+                      ? formatDateTimeIst(selectedDoc.publication_date)
+                      : null;
+                    return (
+                      <span className="flex items-center gap-2 flex-wrap">
+                        <span>
+                          Added: {mAdded.date} • {mAdded.time}
+                        </span>
+                        {mPub && mPub.date !== mAdded.date && (
+                          <span className="text-slate-400 dark:text-slate-500">
+                            (Article Date: {mPub.date})
+                          </span>
+                        )}
+                      </span>
+                    );
+                  })()}
 
                   <a
                     href={selectedDocPdfUrl}
@@ -3038,12 +3166,14 @@ function EnhancedFeedItem({
   tags,
   matchedMatters,
   index,
+  isNew = false,
   onAnalyzeInCopilot,
 }: {
   doc: any;
   tags: string[];
   matchedMatters: any[];
   index: number;
+  isNew?: boolean;
   onAnalyzeInCopilot?: (doc: any) => void;
 }) {
   const score = doc.classification?.relevance_score || "P1";
@@ -3057,6 +3187,7 @@ function EnhancedFeedItem({
   };
 
   const whatChanged = doc.impact_note?.what_changed || doc.impact_note?.what_happened || "";
+  const addedFmt = formatDateTimeIst(doc.retrieval_date || doc.created_at);
 
   return (
     <div className="p-4 rounded-2xl ios-glass-card hover:border-blue-400/60 dark:hover:border-cyan-400/50 transition-all space-y-2.5 group">
@@ -3067,12 +3198,17 @@ function EnhancedFeedItem({
             aria-hidden="true"
           />
           <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500">#{index}</span>
+          {isNew && (
+            <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-400/40">
+              NEW
+            </span>
+          )}
           <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
             {doc.document_type || "DOCUMENT"}
           </span>
           <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">{doc.authority}</span>
-          <span className="text-xs text-slate-400 dark:text-slate-500">
-            • {new Date(doc.retrieval_date || doc.created_at).toLocaleDateString("en-IN")}
+          <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+            • {addedFmt.date} {addedFmt.time}
           </span>
         </div>
 
