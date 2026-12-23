@@ -816,11 +816,12 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen text-slate-900 dark:text-slate-100 font-sans relative transition-colors duration-300">
-      {/* iPhone Liquid Glass Atmospheric Backdrop Orbs (provides real color depth behind frosted glass) */}
+      {/* iPhone Liquid Glass Atmospheric Backdrop Orbs (provides rich wallpaper color refracted through frosted glass) */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
-        <div className="absolute -top-32 -left-24 w-[520px] h-[520px] rounded-full bg-sky-400/30 dark:bg-cyan-500/20 blur-[110px]" />
-        <div className="absolute top-24 -right-24 w-[480px] h-[480px] rounded-full bg-indigo-400/25 dark:bg-indigo-500/20 blur-[120px]" />
-        <div className="absolute -bottom-32 left-1/3 w-[560px] h-[420px] rounded-full bg-cyan-300/25 dark:bg-blue-600/15 blur-[120px]" />
+        <div className="absolute -top-28 -left-24 w-[620px] h-[620px] rounded-full bg-sky-400/55 dark:bg-cyan-500/20 blur-[100px]" />
+        <div className="absolute top-16 -right-24 w-[580px] h-[580px] rounded-full bg-indigo-400/50 dark:bg-indigo-500/20 blur-[110px]" />
+        <div className="absolute top-1/2 left-1/4 w-[480px] h-[420px] rounded-full bg-violet-300/40 dark:bg-blue-600/10 blur-[110px]" />
+        <div className="absolute -bottom-32 left-1/2 w-[620px] h-[460px] rounded-full bg-cyan-300/50 dark:bg-blue-600/15 blur-[110px]" />
       </div>
 
       <div className="relative z-10 space-y-4 px-4 sm:px-6 lg:px-8 pt-5 pb-20 max-w-[1600px] mx-auto w-full">
