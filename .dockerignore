@@ -1,0 +1,22 @@
+# Never bake secrets, local virtualenvs, or host build caches into Docker images
+.git
+.gitignore
+.env
+*.env
+.env.*
+backend/.env
+backend/.env.*
+frontend/.env
+frontend/.env.*
+backend/venv
+backend/.venv
+backend/__pycache__
+**/__pycache__
+**/*.pyc
+frontend/node_modules
+frontend/.next
+frontend/out
+build
+dist
+*.db-journal
+*.sqlite3-journal

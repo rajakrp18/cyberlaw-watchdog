@@ -4,7 +4,7 @@ import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -94,6 +94,11 @@ def heartbeat_endpoint():
 @app.get("/api/v1/shutdown")
 @app.post("/api/v1/shutdown")
 def shutdown_endpoint():
+    if settings.app_env.lower() == "production":
+        raise HTTPException(
+            status_code=403,
+            detail="Shutdown endpoint is disabled in cloud/production deployments.",
+        )
     logger.info("Shutdown requested via /api/v1/shutdown. Exiting cleanly...")
     import threading
     def _do_exit():
@@ -105,6 +110,8 @@ def shutdown_endpoint():
 
 @app.get("/api/v1/open-url")
 def open_url_endpoint(url: str):
+    if settings.app_env.lower() == "production":
+        return {"status": "disabled_in_production", "url": url}
     import webbrowser
     import os
     logger.info(f"Opening external URL in system default browser: {url}")

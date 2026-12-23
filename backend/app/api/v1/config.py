@@ -50,7 +50,11 @@ async def validate_gemini_key(req: KeyValidationRequest):
     Live ping test against Google Gemini API to verify API key validity,
     quota status, and active models.
     """
-    key_to_test = (req.api_key or settings.gemini_api_key or "").strip()
+    key_to_test = (
+        settings.gemini_api_key
+        if settings.app_env.lower() == "production"
+        else (req.api_key or settings.gemini_api_key or "")
+    ).strip()
     if not key_to_test:
         return {
             "valid": False,
@@ -124,8 +128,13 @@ async def validate_gemini_key(req: KeyValidationRequest):
 async def save_gemini_key(req: KeySaveRequest):
     """
     Saves and applies a new Gemini API key both in memory and to .env file.
-    Does NOT require server reboot.
+    Disabled in cloud production where keys are managed via Render Environment Variables.
     """
+    if settings.app_env.lower() == "production":
+        raise HTTPException(
+            status_code=403,
+            detail="Runtime API key updates via UI are disabled in production. Set GEMINI_API_KEY in Render Environment Variables.",
+        )
     new_key = req.api_key.strip()
     if not new_key:
         raise HTTPException(status_code=400, detail="API key cannot be empty.")

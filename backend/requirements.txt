@@ -10,9 +10,9 @@ passlib[bcrypt]
 python-multipart
 httpx
 beautifulsoup4
-playwright
 lxml
 pdfplumber
+reportlab
 langgraph
 langchain
 langchain-google-genai

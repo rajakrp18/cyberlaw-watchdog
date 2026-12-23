@@ -329,6 +329,10 @@ function getMatchedMatters(docTags: string[]) {
 }
 
 const getApiBase = () => {
+  const envBase = process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (envBase) {
+    return envBase.replace(/\/+$/, "");
+  }
   if (typeof window !== "undefined") {
     if (window.location.port === "3000") {
       return "http://127.0.0.1:8080";
@@ -978,14 +982,16 @@ export default function Dashboard() {
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
 
-            <button
-              onClick={handleExitApp}
-              className="ios-glass-pill hover:bg-rose-500/15 text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-300 px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all shrink-0 cursor-pointer active:scale-95"
-              title="Exit Cyber Law Watch Agent"
-            >
-              <Power className="h-3.5 w-3.5 text-rose-500 shrink-0" />
-              <span>Exit</span>
-            </button>
+            {geminiStatus?.app_env !== "production" && (
+              <button
+                onClick={handleExitApp}
+                className="ios-glass-pill hover:bg-rose-500/15 text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-300 px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all shrink-0 cursor-pointer active:scale-95"
+                title="Exit Cyber Law Watch Agent"
+              >
+                <Power className="h-3.5 w-3.5 text-rose-500 shrink-0" />
+                <span>Exit</span>
+              </button>
+            )}
           </div>
         </header>
 
@@ -2864,22 +2870,29 @@ export default function Dashboard() {
                   </a>
                 </label>
 
-                <div className="relative">
-                  <input
-                    type={showApiKeyText ? "text" : "password"}
-                    value={inputApiKey}
-                    onChange={(e) => setInputApiKey(e.target.value)}
-                    placeholder="Leave blank to test stored key, or paste new key..."
-                    className="w-full font-mono text-xs pr-10 pl-3.5 py-2.5 bg-slate-50 dark:bg-[#080D1A] border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-[#0B1222] focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowApiKeyText(!showApiKeyText)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer"
-                  >
-                    {showApiKeyText ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
+                {geminiStatus?.app_env === "production" ? (
+                  <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl p-3">
+                    In cloud production mode, API key updates via the browser are disabled for security. Manage{" "}
+                    <code className="font-mono font-bold">GEMINI_API_KEY</code> in your Render Environment Variables.
+                  </p>
+                ) : (
+                  <div className="relative">
+                    <input
+                      type={showApiKeyText ? "text" : "password"}
+                      value={inputApiKey}
+                      onChange={(e) => setInputApiKey(e.target.value)}
+                      placeholder="Leave blank to test stored key, or paste new key..."
+                      className="w-full font-mono text-xs pr-10 pl-3.5 py-2.5 bg-slate-50 dark:bg-[#080D1A] border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-[#0B1222] focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowApiKeyText(!showApiKeyText)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer"
+                    >
+                      {showApiKeyText ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
@@ -2892,15 +2905,17 @@ export default function Dashboard() {
                     {isValidatingKey ? "Validating..." : "Test & Validate Key"}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={handleSaveKey}
-                    disabled={isSavingKey || !inputApiKey.trim()}
-                    className="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
-                  >
-                    <CheckCircle className="h-3.5 w-3.5" />
-                    {isSavingKey ? "Saving..." : "Save to Environment"}
-                  </button>
+                  {geminiStatus?.app_env !== "production" && (
+                    <button
+                      type="button"
+                      onClick={handleSaveKey}
+                      disabled={isSavingKey || !inputApiKey.trim()}
+                      className="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                    >
+                      <CheckCircle className="h-3.5 w-3.5" />
+                      {isSavingKey ? "Saving..." : "Save to Environment"}
+                    </button>
+                  )}
                 </div>
 
                 {validationResult && (
