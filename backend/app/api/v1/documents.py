@@ -22,6 +22,7 @@ from app.models import (
 )
 from app.schemas import DocumentResponse, DocumentListResponse, ReviewCreate, ReviewResponse
 from app.scrapers.legal_news_rss import LegalNewsRSSScraper
+from app.services.gemini_client import generate_gemini_text
 from app.services.pdf_generator import generate_certified_document_pdf, _generate_fallback_pdf
 from app.services.rag_engine import index_documents
 
@@ -620,7 +621,11 @@ async def trigger_sync(db: AsyncSession = Depends(get_db)) -> Any:
 class TaskCreateRequest(BaseModel):
     matter_reference: str
     matter_title: str
-    action_type: str = "Review Impact & Update Strategy"
+    matter_summary: str = ""
+    matter_category: str = ""
+    matter_court: str = ""
+    matched_tags: List[str] = []
+    action_type: str = "Evaluate Legal Impact & Matter Strategy"
     notes: str = ""
 
 
@@ -630,6 +635,7 @@ class TaskResponse(BaseModel):
     title: str
     description: str
     matter_reference: str
+    generation_mode: str = "template"
     status: str
     created_at: str
 
@@ -780,10 +786,10 @@ async def generate_task(
     task_req: TaskCreateRequest,
     db: AsyncSession = Depends(get_db)
 ) -> Any:
-    """Generate a proposed follow-up case action task linked to a matched client matter."""
+    """Generate a tailored follow-up case action memo linked to a matched client matter."""
     result = await db.execute(
         select(Document)
-        .options(selectinload(Document.impact_note))
+        .options(selectinload(Document.impact_note), selectinload(Document.classification))
         .where(Document.id == id)
     )
     doc = result.scalar_one_or_none()
@@ -791,22 +797,74 @@ async def generate_task(
         raise HTTPException(status_code=404, detail="Document not found")
 
     task_num = f"TASK-{uuid.uuid4().hex[:6].upper()}"
-    what_changed = doc.impact_note.what_changed if doc.impact_note else "Recent authoritative ruling"
+    what_happened = doc.impact_note.what_happened if doc.impact_note else ""
+    what_changed = doc.impact_note.what_changed if doc.impact_note else "Recent authoritative ruling or enforcement update"
+    practical_rel = doc.impact_note.practical_relevance if doc.impact_note else ""
+    matched_str = ", ".join(t.replace("_", " ") for t in task_req.matched_tags) or "Shared legal domain"
 
-    desc = (
-        f"Review the legal impact of '{doc.title}' ({doc.authority}) on Matter {task_req.matter_reference} "
-        f"({task_req.matter_title}). Key development: {what_changed}. "
-        f"Action: Evaluate representation, prepare rejoinder or representation to bank/magistrate as needed."
+    system_prompt = (
+        "You are a Senior Indian Cyber Law Partner preparing a brief internal associate task memo.\n"
+        "Compare the incoming court ruling/news item honestly against the specific active client case file.\n"
+        "STRICT RULES:\n"
+        "- Never invent citations or claim a bail rejection or statistical news item settles account unfreezing if the legal issues differ.\n"
+        "- If the connection is only tangential or background context, state that candidly.\n"
+        "- Output EXACTLY 3 concise labelled lines (plain text, no markdown headers, max 110 words total):\n"
+        "Relevance: <Direct Precedent | Supportive Context | Background Overlap Only> — <1 crisp sentence comparing ruling facts vs case facts>\n"
+        "Associate Action: <1-2 concrete legal/procedural steps tailored to the client case and forum>\n"
+        "Caveat: <1 short verification warning (e.g. secondary news report vs certified order copy)>"
     )
+
+    user_prompt = (
+        f"INCOMING LEGAL INSTRUMENT:\n"
+        f"Title: {doc.title}\n"
+        f"Authority: {doc.authority}\n"
+        f"What Happened: {what_happened}\n"
+        f"What Changed: {what_changed}\n"
+        f"Practical Relevance: {practical_rel}\n"
+        f"Excerpt: {(doc.raw_text or '')[:1600]}\n\n"
+        f"MATCHED CLIENT MATTER:\n"
+        f"Case File ID: {task_req.matter_reference}\n"
+        f"Matter Title: {task_req.matter_title}\n"
+        f"Category: {task_req.matter_category or task_req.action_type}\n"
+        f"Forum / Court: {task_req.matter_court or 'Assigned Court'}\n"
+        f"Case Summary: {task_req.matter_summary or 'Active firm cyber law matter'}\n"
+        f"Overlapping Topic Tags: {matched_str}\n"
+    )
+
+    ai_desc = await generate_gemini_text(
+        system_prompt=system_prompt,
+        user_prompt=user_prompt,
+        temperature=0.15,
+        max_output_tokens=1024,
+        min_chars_on_max_tokens=80,
+        min_chars=60,
+        timeout=25.0,
+        log_prefix="CaseAction",
+    )
+
+    if ai_desc:
+        desc = ai_desc
+        mode = "gemini"
+    else:
+        desc = (
+            f"Relevance: Topic Overlap ({matched_str}) — Verify whether '{doc.title}' ({doc.authority}) directly impacts "
+            f"{task_req.matter_category or task_req.matter_title}.\n"
+            f"Associate Action: Review '{what_changed}' in light of Matter {task_req.matter_reference} "
+            f"({task_req.matter_court or 'assigned forum'}) and prepare a short applicability note before relying on it.\n"
+            f"Caveat: Generated via offline template fallback; verify certified primary court order or circular before filing."
+        )
+        mode = "template"
+
     if task_req.notes:
-        desc += f" Additional Notes: {task_req.notes}"
+        desc += f"\nNote: {task_req.notes}"
 
     return TaskResponse(
         task_id=str(uuid.uuid4()),
         task_code=task_num,
-        title=f"Case Action: Review Impact of {doc.title[:45]}... on {task_req.matter_reference}",
+        title=f"Case Action: Review {doc.title[:45]}... for {task_req.matter_reference}",
         description=desc,
         matter_reference=task_req.matter_reference,
+        generation_mode=mode,
         status="PENDING_APPROVAL",
         created_at=datetime.datetime.utcnow().isoformat(),
     )

@@ -1,7 +1,6 @@
 import logging
 import datetime
 import uuid
-import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
@@ -10,7 +9,7 @@ from pydantic import BaseModel
 
 from app.database import get_db
 from app.models import Document
-from app.config import settings
+from app.services.gemini_client import generate_gemini_text
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -66,52 +65,16 @@ Caution: {doc.impact_note.caution}
 """
 
     subject = f"URGENT LEGAL ADVISORY: {doc.authority} Directives on {doc.title[:55]}"
-    body = None
-
-    if settings.gemini_api_key:
-        models_to_try = []
-        for m in [settings.gemini_model, "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash"]:
-            if m and m not in models_to_try:
-                models_to_try.append(m)
-
-        async with httpx.AsyncClient(timeout=35.0) as client:
-            for mod in models_to_try:
-                try:
-                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{mod}:generateContent?key={settings.gemini_api_key}"
-                    payload = {
-                        "contents": [{
-                            "parts": [{"text": f"{system_prompt}\n\n{human_prompt}"}]
-                        }],
-                        "generationConfig": {
-                            "temperature": 0.2,
-                            "maxOutputTokens": 4096,
-                        }
-                    }
-                    r = await client.post(url, json=payload)
-                    if r.status_code == 200:
-                        data = r.json()
-                        candidates = data.get("candidates", [])
-                        if candidates:
-                            cand = candidates[0]
-                            finish_reason = cand.get("finishReason", "")
-                            parts = cand.get("content", {}).get("parts", [])
-                            text_parts = [
-                                p.get("text", "")
-                                for p in parts
-                                if p.get("text") and not p.get("thought")
-                            ]
-                            candidate_text = "\n".join(text_parts).strip()
-                            if finish_reason == "MAX_TOKENS" and len(candidate_text) < 400:
-                                logger.warning(f"Model {mod} exhausted maxOutputTokens on thinking (len={len(candidate_text)}); retrying next model.")
-                                continue
-                            if len(candidate_text) >= 180:
-                                body = candidate_text
-                                break
-                            logger.warning(f"Model {mod} returned abnormally short advisory ({len(candidate_text)} chars); retrying.")
-                    else:
-                        logger.warning(f"Gemini alert model {mod} returned HTTP {r.status_code}")
-                except Exception as ex:
-                    logger.warning(f"Gemini alert drafting error with {mod}: {ex}")
+    body = await generate_gemini_text(
+        system_prompt=system_prompt,
+        user_prompt=human_prompt,
+        temperature=0.2,
+        max_output_tokens=4096,
+        min_chars_on_max_tokens=400,
+        min_chars=180,
+        timeout=35.0,
+        log_prefix="ClientAlert",
+    )
 
     # Fallback advisory if API is offline
     if not body:

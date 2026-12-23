@@ -279,7 +279,23 @@ function getTagBadgeStyle(tag: string) {
 
 function getMatchedMatters(docTags: string[]) {
   if (!docTags || docTags.length === 0) return [];
-  return ACTIVE_MATTERS.filter((matter) => matter.tags.some((tag) => docTags.includes(tag)));
+  const normDocTags = new Set(
+    docTags.map((t) => String(t).toUpperCase().replace(/\s+/g, "_").trim())
+  );
+  return ACTIVE_MATTERS.map((matter) => {
+    const matchedTags = matter.tags.filter((tag) => normDocTags.has(tag.toUpperCase()));
+    return {
+      ...matter,
+      matchedTags,
+      matchCount: matchedTags.length,
+    };
+  })
+    .filter((m) => m.matchCount > 0)
+    .sort(
+      (a, b) =>
+        b.matchCount - a.matchCount ||
+        b.matchCount / b.tags.length - a.matchCount / a.tags.length
+    );
 }
 
 const getApiBase = () => {
@@ -350,11 +366,14 @@ export default function Dashboard() {
     setIsEditingReview(false);
     setReviewSuccessMsg(null);
     setGeneratedTask(null);
+    setCopiedTask(false);
   }, [selectedDoc?.id]);
 
   // Case Action Task State
   const [generatedTask, setGeneratedTask] = useState<any | null>(null);
   const [isGeneratingTask, setIsGeneratingTask] = useState(false);
+  const [generatingMatterId, setGeneratingMatterId] = useState<string | null>(null);
+  const [copiedTask, setCopiedTask] = useState(false);
 
   // User Guide Modal State
   const [isGuideOpen, setIsGuideOpen] = useState(false);
@@ -627,6 +646,8 @@ export default function Dashboard() {
   const handleGenerateCaseTask = async (matter: any) => {
     if (!selectedDoc) return;
     setIsGeneratingTask(true);
+    setGeneratingMatterId(matter.id);
+    setCopiedTask(false);
     try {
       const res = await fetch(
         `${getApiBase()}/api/v1/documents/${selectedDoc.id}/generate-task`,
@@ -636,17 +657,25 @@ export default function Dashboard() {
           body: JSON.stringify({
             matter_reference: matter.id,
             matter_title: matter.title,
-            action_type: "File Section 457 / BNSS Representation",
-            notes: `Apply precedent from ${selectedDoc.title} to seek immediate release of frozen funds.`,
+            matter_summary: matter.summary,
+            matter_category: matter.category,
+            matter_court: matter.court,
+            matched_tags: matter.matchedTags || [],
+            action_type: matter.category || "Evaluate Legal Impact & Matter Strategy",
           }),
         }
       );
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || `HTTP ${res.status}`);
+      }
       const data = await res.json();
       setGeneratedTask(data);
-    } catch {
-      alert("Failed to draft case action task.");
+    } catch (err: any) {
+      alert(`Failed to draft case action task: ${err?.message || "Unknown error"}`);
     } finally {
       setIsGeneratingTask(false);
+      setGeneratingMatterId(null);
     }
   };
 
@@ -1282,7 +1311,9 @@ export default function Dashboard() {
                                 setViewMode("pdf");
                               }}
                               className="cursor-pointer group/matter inline-block"
-                              title={`Firm Case File #${matched[0].id}: ${matched[0].title}`}
+                              title={`Best match: ${matched[0].id} (${matched[0].title}) • Matched tags: ${matched[0].matchedTags
+                                .map((t: string) => t.replace(/_/g, " "))
+                                .join(", ")}`}
                             >
                               <span className="text-[10px] font-mono font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 px-2 py-0.5 rounded group-hover/matter:bg-indigo-100 dark:group-hover/matter:bg-indigo-500/25 transition-colors inline-flex items-center gap-1.5">
                                 {matched[0].id}
@@ -2021,12 +2052,23 @@ export default function Dashboard() {
                       ).map((matter) => (
                         <div
                           key={matter.id}
-                          className="p-3 bg-slate-50 dark:bg-[#080D1A] rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-2.5"
+                          className="p-3 bg-slate-50 dark:bg-[#080D1A] rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-3"
                         >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="text-[10px] font-black bg-indigo-100 dark:bg-indigo-500/20 text-indigo-800 dark:text-indigo-300 px-1.5 py-0.5 rounded border border-indigo-200/70 dark:border-indigo-500/30">
                                 Case File: {matter.id}
+                              </span>
+                              <span
+                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
+                                  matter.matchCount >= 2
+                                    ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30"
+                                    : "bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30"
+                                }`}
+                                title={`Shares ${matter.matchCount} of ${matter.tags.length} tags configured for this case`}
+                              >
+                                {matter.matchCount >= 2 ? "Strong Match" : "Topic Overlap"} ({matter.matchCount}/
+                                {matter.tags.length} tags)
                               </span>
                               <span className="font-bold text-xs text-slate-900 dark:text-white">
                                 {matter.title}
@@ -2038,14 +2080,29 @@ export default function Dashboard() {
                             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                               {matter.summary}
                             </p>
+                            <div className="flex items-center gap-1.5 flex-wrap mt-2">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                                Matched on:
+                              </span>
+                              {matter.matchedTags.map((tag: string) => (
+                                <span
+                                  key={`${matter.id}-${tag}`}
+                                  className={`text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded border ${getTagBadgeStyle(
+                                    tag
+                                  )}`}
+                                >
+                                  {tag.replace(/_/g, " ")}
+                                </span>
+                              ))}
+                            </div>
                           </div>
                           <button
                             onClick={() => handleGenerateCaseTask(matter)}
                             disabled={isGeneratingTask}
                             className="shrink-0 text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-1.5 rounded-lg transition shadow-sm cursor-pointer disabled:opacity-50"
-                            title={`Draft a human-approved follow-up legal action task for Case File ${matter.id}`}
+                            title={`Analyze how this ruling impacts ${matter.id} and draft an associate action memo`}
                           >
-                            Draft Case Action
+                            {generatingMatterId === matter.id ? "Drafting..." : "Draft Case Action"}
                           </button>
                         </div>
                       ))}
@@ -2060,16 +2117,34 @@ export default function Dashboard() {
                   </div>
 
                   {generatedTask && (
-                    <div className="bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-700/60 rounded-xl p-4 shadow-sm space-y-1.5">
-                      <div className="flex justify-between items-center gap-2">
+                    <div className="bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-700/60 rounded-xl p-4 shadow-sm space-y-2">
+                      <div className="flex justify-between items-center gap-2 flex-wrap">
                         <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-bold text-xs">
                           <CheckCircle className="h-4 w-4 shrink-0" /> Proposed Case Action Drafted
+                          <span className="text-[10px] font-semibold bg-white/80 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-700/50 px-1.5 py-0.5 rounded">
+                            {generatedTask.generation_mode === "gemini" ? "AI-Tailored" : "Template Fallback"}
+                          </span>
                         </div>
-                        <span className="text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 px-2 py-0.5 rounded">
-                          {generatedTask.task_code} • Pending Approval
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 px-2 py-0.5 rounded">
+                            {generatedTask.task_code} • Pending Approval
+                          </span>
+                          <button
+                            onClick={() => {
+                              navigator.clipboard.writeText(
+                                `${generatedTask.title}\nTask ID: ${generatedTask.task_code}\n\n${generatedTask.description}`
+                              );
+                              setCopiedTask(true);
+                              setTimeout(() => setCopiedTask(false), 2000);
+                            }}
+                            className="text-[11px] font-bold flex items-center gap-1 bg-white dark:bg-emerald-900/70 hover:bg-emerald-100 dark:hover:bg-emerald-800 text-emerald-800 dark:text-emerald-100 border border-emerald-300 dark:border-emerald-600/60 px-2 py-0.5 rounded-md transition cursor-pointer"
+                            title="Copy associate action memo to clipboard"
+                          >
+                            <Copy className="h-3 w-3" /> {copiedTask ? "Copied!" : "Copy Action"}
+                          </button>
+                        </div>
                       </div>
-                      <p className="text-xs text-emerald-900 dark:text-emerald-100 font-medium leading-relaxed">
+                      <p className="text-xs text-emerald-950 dark:text-emerald-100 font-medium leading-relaxed whitespace-pre-line">
                         {generatedTask.description}
                       </p>
                     </div>
@@ -2737,7 +2812,9 @@ function EnhancedFeedItem({
           <Briefcase className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
           <span className="truncate">
             <b>Impacts Active Matters:</b>{" "}
-            {matchedMatters.map((m) => `${m.id} (${m.client.split(" ")[0]})`).join(", ")}
+            {matchedMatters
+              .map((m) => `${m.id} (${m.client.split(" ")[0]} • ${m.matchCount} tag${m.matchCount > 1 ? "s" : ""})`)
+              .join(", ")}
           </span>
         </div>
       )}

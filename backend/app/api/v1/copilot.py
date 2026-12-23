@@ -8,11 +8,9 @@ from __future__ import annotations
 import logging
 from typing import Dict, List, Optional
 
-import httpx
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
 from app.database import get_db
 from app.schemas import (
     CitationSource,
@@ -20,6 +18,7 @@ from app.schemas import (
     CopilotResponse,
     RetrievedChunkEvidence,
 )
+from app.services.gemini_client import generate_gemini_text
 from app.services.rag_engine import RankedChunk, retrieve_relevant_chunks
 
 router = APIRouter()
@@ -31,63 +30,16 @@ MIN_SEMANTIC_FLOOR = 0.56
 
 async def _call_gemini_grounded(system_prompt: str, user_prompt: str) -> Optional[str]:
     """Calls Gemini Flash models with clean timeout & fallback across live model aliases."""
-    api_key = (settings.gemini_api_key or "").strip()
-    if not api_key or len(api_key) <= 5:
-        return None
-
-    candidate_models = []
-    for m in [
-        settings.gemini_model,
-        "gemini-3.5-flash-lite",
-        "gemini-flash-lite-latest",
-        "gemini-3.5-flash",
-    ]:
-        if m and m not in candidate_models:
-            candidate_models.append(m)
-
-    payload = {
-        "systemInstruction": {"parts": [{"text": system_prompt}]},
-        "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-        "generationConfig": {
-            "temperature": 0.15,
-            "maxOutputTokens": 4096,
-        },
-    }
-
-    async with httpx.AsyncClient(timeout=30.0) as client:
-        for model_name in candidate_models:
-            url = (
-                f"https://generativelanguage.googleapis.com/v1beta/models/"
-                f"{model_name}:generateContent?key={api_key}"
-            )
-            try:
-                resp = await client.post(url, json=payload)
-                if resp.status_code == 200:
-                    data = resp.json()
-                    candidates = data.get("candidates", [])
-                    if candidates:
-                        cand = candidates[0]
-                        finish_reason = cand.get("finishReason", "")
-                        parts = cand.get("content", {}).get("parts", [])
-                        text_parts = [
-                            p.get("text", "")
-                            for p in parts
-                            if p.get("text") and not p.get("thought")
-                        ]
-                        candidate_text = "\n".join(text_parts).strip()
-                        if finish_reason == "MAX_TOKENS" and len(candidate_text) < 200:
-                            logger.warning(f"[Copilot] Model {model_name} exhausted maxOutputTokens on thinking; retrying next model.")
-                            continue
-                        if candidate_text:
-                            return candidate_text
-                else:
-                    logger.warning(
-                        f"[Copilot] Model {model_name} returned HTTP {resp.status_code}: {resp.text[:180]}"
-                    )
-            except Exception as ex:
-                logger.warning(f"[Copilot] Model {model_name} request failed ({type(ex).__name__}): {ex}")
-
-    return None
+    return await generate_gemini_text(
+        system_prompt=system_prompt,
+        user_prompt=user_prompt,
+        temperature=0.15,
+        max_output_tokens=4096,
+        min_chars_on_max_tokens=200,
+        min_chars=1,
+        timeout=30.0,
+        log_prefix="Copilot",
+    )
 
 
 @router.post("/ask", response_model=CopilotResponse)
