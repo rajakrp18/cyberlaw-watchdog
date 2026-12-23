@@ -25,6 +25,7 @@ from sqlalchemy.orm import selectinload
 
 from app.config import settings
 from app.models import Document, DocumentChunk
+from app.services.gemini_client import get_effective_gemini_key
 
 logger = logging.getLogger(__name__)
 
@@ -251,7 +252,7 @@ def _unpack_vector(blob: bytes) -> array.array:
 
 async def embed_texts(texts: List[str], task_type: str = "RETRIEVAL_DOCUMENT", batch_size: int = 10) -> Optional[List[bytes]]:
     """Computes normalized float32 embedding blobs via Google gemini-embedding-001 with rate-limit backoff."""
-    api_key = (settings.gemini_api_key or "").strip()
+    api_key = get_effective_gemini_key()
     if not api_key or len(api_key) <= 5 or not texts:
         return None
 

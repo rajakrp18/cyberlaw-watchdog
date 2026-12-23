@@ -3,6 +3,7 @@ Shared Gemini REST text generation helper with model fallback and thinking-token
 """
 from __future__ import annotations
 
+import contextvars
 import logging
 from typing import Optional
 
@@ -11,6 +12,31 @@ import httpx
 from app.config import settings
 
 logger = logging.getLogger(__name__)
+
+_request_gemini_key: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
+    "request_gemini_key", default=None
+)
+
+
+def set_request_gemini_key(api_key: Optional[str]) -> contextvars.Token:
+    """Bind a per-request BYOK Gemini API key for the current async execution context."""
+    cleaned = (api_key or "").strip() or None
+    return _request_gemini_key.set(cleaned)
+
+
+def reset_request_gemini_key(token: contextvars.Token) -> None:
+    """Reset the per-request Gemini API key after the HTTP request finishes."""
+    _request_gemini_key.reset(token)
+
+
+def get_request_gemini_key() -> Optional[str]:
+    """Return the per-request BYOK key if supplied on the current HTTP request."""
+    return _request_gemini_key.get()
+
+
+def get_effective_gemini_key() -> str:
+    """Return per-request BYOK key when present, otherwise fallback to server settings."""
+    return (_request_gemini_key.get() or settings.gemini_api_key or "").strip()
 
 
 async def generate_gemini_text(
@@ -25,7 +51,7 @@ async def generate_gemini_text(
     log_prefix: str = "Gemini",
 ) -> Optional[str]:
     """Call Gemini generateContent across configured fallback aliases, returning non-thought text."""
-    api_key = (settings.gemini_api_key or "").strip()
+    api_key = get_effective_gemini_key()
     if not api_key or len(api_key) <= 5:
         return None
 

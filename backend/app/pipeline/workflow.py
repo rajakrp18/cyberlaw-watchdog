@@ -12,14 +12,15 @@ from langgraph.graph import END, StateGraph
 
 from app.config import settings
 from app.pipeline.state import PipelineState, ClassificationOutput, ImpactNoteOutput
+from app.services.gemini_client import get_effective_gemini_key
 
 logger = logging.getLogger(__name__)
 
-# Dynamic LLM helper so runtime key updates via /api/v1/config/gemini-save take effect immediately
+# Dynamic LLM helper so runtime key updates and per-request BYOK keys take effect immediately
 def get_llm() -> ChatGoogleGenerativeAI:
     return ChatGoogleGenerativeAI(
         model=settings.gemini_model,
-        google_api_key=settings.gemini_api_key or "dummy",
+        google_api_key=get_effective_gemini_key() or "dummy",
         temperature=0.1,
     )
 

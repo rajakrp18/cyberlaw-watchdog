@@ -450,9 +450,10 @@ export default function Dashboard() {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(20);
 
-  // Gemini API Key Config State
+  // Gemini API Key Config State (+ Per-Browser BYOK support for public cloud deploys)
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [geminiStatus, setGeminiStatus] = useState<any | null>(null);
+  const [browserApiKey, setBrowserApiKey] = useState("");
   const [inputApiKey, setInputApiKey] = useState("");
   const [showApiKeyText, setShowApiKeyText] = useState(false);
   const [isValidatingKey, setIsValidatingKey] = useState(false);
@@ -460,8 +461,15 @@ export default function Dashboard() {
   const [isSavingKey, setIsSavingKey] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
 
-  const fetchGeminiStatus = () => {
-    fetch(`${getApiBase()}/api/v1/config/gemini-status`)
+  const getGeminiHeaders = (overrideKey?: string): Record<string, string> => {
+    const active = (overrideKey !== undefined ? overrideKey : browserApiKey).trim();
+    return active.length > 5 ? { "X-Gemini-Api-Key": active } : {};
+  };
+
+  const fetchGeminiStatus = (overrideKey?: string) => {
+    fetch(`${getApiBase()}/api/v1/config/gemini-status`, {
+      headers: getGeminiHeaders(overrideKey),
+    })
       .then((res) => res.json())
       .then((data) => setGeminiStatus(data))
       .catch((err) => console.warn("Could not fetch gemini status", err));
@@ -474,7 +482,10 @@ export default function Dashboard() {
     try {
       const res = await fetch(`${getApiBase()}/api/v1/config/gemini-validate`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...getGeminiHeaders(),
+        },
         body: JSON.stringify({ api_key: inputApiKey.trim() || undefined }),
       });
       const data = await res.json();
@@ -490,14 +501,30 @@ export default function Dashboard() {
   };
 
   const handleSaveKey = async () => {
-    if (!inputApiKey.trim()) return;
+    const trimmed = inputApiKey.trim();
+    if (!trimmed) return;
     setIsSavingKey(true);
     setSaveSuccessMsg(null);
     try {
+      // In cloud production (Render), save privately to this user's own browser localStorage
+      // rather than writing onto the shared server .env!
+      if (geminiStatus?.app_env === "production") {
+        try {
+          localStorage.setItem("lexsentry_byok_gemini_key", trimmed);
+        } catch {}
+        setBrowserApiKey(trimmed);
+        setInputApiKey("");
+        fetchGeminiStatus(trimmed);
+        setSaveSuccessMsg(
+          "Saved privately in this browser (never shared with other visitors or stored on server)."
+        );
+        return;
+      }
+
       const res = await fetch(`${getApiBase()}/api/v1/config/gemini-save`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ api_key: inputApiKey.trim() }),
+        body: JSON.stringify({ api_key: trimmed }),
       });
       const data = await res.json();
       if (data.success) {
@@ -510,6 +537,15 @@ export default function Dashboard() {
     } finally {
       setIsSavingKey(false);
     }
+  };
+
+  const handleClearBrowserKey = () => {
+    try {
+      localStorage.removeItem("lexsentry_byok_gemini_key");
+    } catch {}
+    setBrowserApiKey("");
+    setSaveSuccessMsg("Cleared your browser-stored Gemini key.");
+    fetchGeminiStatus("");
   };
 
   const fetchDocuments = async (retryCount = 0): Promise<any[]> => {
@@ -574,8 +610,13 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
+    let savedByok = "";
+    try {
+      savedByok = localStorage.getItem("lexsentry_byok_gemini_key") || "";
+      if (savedByok) setBrowserApiKey(savedByok);
+    } catch {}
     fetchDocuments();
-    fetchGeminiStatus();
+    fetchGeminiStatus(savedByok);
   }, []);
 
   useEffect(() => {
@@ -600,7 +641,10 @@ export default function Dashboard() {
     try {
       const res = await fetch(`${getApiBase()}/api/v1/copilot/ask`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...getGeminiHeaders(),
+        },
         body: JSON.stringify({
           question: trimmed,
           limit: 6,
@@ -705,7 +749,10 @@ export default function Dashboard() {
     try {
       const res = await fetch(`${getApiBase()}/api/v1/alert/generate`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...getGeminiHeaders(),
+        },
         body: JSON.stringify({ document_id: selectedDoc.id }),
       });
       if (!res.ok) {
@@ -780,7 +827,10 @@ export default function Dashboard() {
         `${getApiBase()}/api/v1/documents/${selectedDoc.id}/generate-task`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...getGeminiHeaders(),
+          },
           body: JSON.stringify({
             matter_reference: matter.id,
             matter_title: matter.title,
@@ -964,7 +1014,8 @@ export default function Dashboard() {
               <span className="whitespace-nowrap">API Key Config</span>
               {geminiStatus?.configured ? (
                 <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-400/30">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Active
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>{" "}
+                  {geminiStatus?.key_source === "browser" ? "Browser Key" : "Active"}
                 </span>
               ) : (
                 <span className="flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-400/30 animate-pulse">
@@ -2843,9 +2894,11 @@ export default function Dashboard() {
 
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div className="bg-slate-50 dark:bg-[#080D1A] p-3 rounded-lg border border-slate-100 dark:border-slate-800">
-                    <span className="text-[10px] font-bold text-slate-400 block uppercase">Stored Key</span>
+                    <span className="text-[10px] font-bold text-slate-400 block uppercase">
+                      {geminiStatus?.key_source === "browser" ? "Browser Key (Private)" : "Stored Key"}
+                    </span>
                     <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                      {geminiStatus?.masked_key || "None configured"}
+                      {geminiStatus?.masked_key || "None configured (Offline FTS5 Active)"}
                     </span>
                   </div>
                   <div className="bg-slate-50 dark:bg-[#080D1A] p-3 rounded-lg border border-slate-100 dark:border-slate-800">
@@ -2859,7 +2912,11 @@ export default function Dashboard() {
 
               <div className="bg-white dark:bg-[#10182B] border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
                 <label className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-between">
-                  <span>Enter / Rotate Gemini API Key</span>
+                  <span>
+                    {geminiStatus?.app_env === "production"
+                      ? "Enter Your Own Gemini API Key (Private Browser Mode)"
+                      : "Enter / Rotate Gemini API Key"}
+                  </span>
                   <a
                     href="https://aistudio.google.com/app/apikey"
                     target="_blank"
@@ -2870,29 +2927,33 @@ export default function Dashboard() {
                   </a>
                 </label>
 
-                {geminiStatus?.app_env === "production" ? (
-                  <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl p-3">
-                    In cloud production mode, API key updates via the browser are disabled for security. Manage{" "}
-                    <code className="font-mono font-bold">GEMINI_API_KEY</code> in your Render Environment Variables.
+                {geminiStatus?.app_env === "production" && (
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    Your key is stored <strong>only in your browser</strong> and sent securely per request—it is never
+                    saved on the server or shared with other visitors.
                   </p>
-                ) : (
-                  <div className="relative">
-                    <input
-                      type={showApiKeyText ? "text" : "password"}
-                      value={inputApiKey}
-                      onChange={(e) => setInputApiKey(e.target.value)}
-                      placeholder="Leave blank to test stored key, or paste new key..."
-                      className="w-full font-mono text-xs pr-10 pl-3.5 py-2.5 bg-slate-50 dark:bg-[#080D1A] border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-[#0B1222] focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowApiKeyText(!showApiKeyText)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer"
-                    >
-                      {showApiKeyText ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
                 )}
+
+                <div className="relative">
+                  <input
+                    type={showApiKeyText ? "text" : "password"}
+                    value={inputApiKey}
+                    onChange={(e) => setInputApiKey(e.target.value)}
+                    placeholder={
+                      geminiStatus?.configured
+                        ? "Leave blank to test current key, or paste your Gemini key..."
+                        : "Paste your Google AI Studio Gemini API key..."
+                    }
+                    className="w-full font-mono text-xs pr-10 pl-3.5 py-2.5 bg-slate-50 dark:bg-[#080D1A] border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-[#0B1222] focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowApiKeyText(!showApiKeyText)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer"
+                  >
+                    {showApiKeyText ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
 
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
@@ -2905,15 +2966,27 @@ export default function Dashboard() {
                     {isValidatingKey ? "Validating..." : "Test & Validate Key"}
                   </button>
 
-                  {geminiStatus?.app_env !== "production" && (
+                  <button
+                    type="button"
+                    onClick={handleSaveKey}
+                    disabled={isSavingKey || !inputApiKey.trim()}
+                    className="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                  >
+                    <CheckCircle className="h-3.5 w-3.5" />
+                    {isSavingKey
+                      ? "Saving..."
+                      : geminiStatus?.app_env === "production"
+                      ? "Save for This Browser"
+                      : "Save to Environment"}
+                  </button>
+
+                  {browserApiKey && (
                     <button
                       type="button"
-                      onClick={handleSaveKey}
-                      disabled={isSavingKey || !inputApiKey.trim()}
-                      className="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                      onClick={handleClearBrowserKey}
+                      className="bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-500/20 text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-300 border border-slate-200 dark:border-slate-700 px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer"
                     >
-                      <CheckCircle className="h-3.5 w-3.5" />
-                      {isSavingKey ? "Saving..." : "Save to Environment"}
+                      Clear Browser Key
                     </button>
                   )}
                 </div>

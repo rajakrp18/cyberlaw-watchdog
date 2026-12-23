@@ -4,7 +4,7 @@ import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from app.api.v1 import api_router
 from app.config import settings
 from app.database import create_all_tables
+from app.services.gemini_client import reset_request_gemini_key, set_request_gemini_key
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -75,6 +76,15 @@ if settings.get_cors_origins():
     )
 
 app.include_router(api_router, prefix="/api/v1")
+
+
+@app.middleware("http")
+async def inject_byok_gemini_key(request: Request, call_next):
+    token = set_request_gemini_key(request.headers.get("X-Gemini-Api-Key"))
+    try:
+        return await call_next(request)
+    finally:
+        reset_request_gemini_key(token)
 
 import time
 

@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException
 import httpx
 
 from app.config import settings
+from app.services.gemini_client import get_effective_gemini_key, get_request_gemini_key
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -34,11 +35,15 @@ def mask_key(k: str) -> str:
 
 @router.get("/gemini-status")
 async def get_gemini_status():
-    """Returns current Gemini API configuration status and safely masked key."""
-    configured = bool(settings.gemini_api_key and len(settings.gemini_api_key.strip()) > 5)
+    """Returns current Gemini API configuration status and safely masked key (server or browser BYOK)."""
+    req_key = get_request_gemini_key()
+    effective_key = get_effective_gemini_key()
+    configured = bool(effective_key and len(effective_key) > 5)
+    key_source = "browser" if (req_key and len(req_key) > 5) else ("server" if configured else "none")
     return {
         "configured": configured,
-        "masked_key": mask_key(settings.gemini_api_key),
+        "key_source": key_source,
+        "masked_key": mask_key(effective_key),
         "model": settings.gemini_model,
         "app_env": settings.app_env,
         "status": "CONFIGURED" if configured else "UNCONFIGURED"
@@ -50,11 +55,7 @@ async def validate_gemini_key(req: KeyValidationRequest):
     Live ping test against Google Gemini API to verify API key validity,
     quota status, and active models.
     """
-    key_to_test = (
-        settings.gemini_api_key
-        if settings.app_env.lower() == "production"
-        else (req.api_key or settings.gemini_api_key or "")
-    ).strip()
+    key_to_test = (req.api_key or get_effective_gemini_key() or "").strip()
     if not key_to_test:
         return {
             "valid": False,
