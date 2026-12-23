@@ -41,22 +41,25 @@ def _clean_text_for_pdf(text: str) -> str:
 
 def _generate_fallback_pdf(doc: Any) -> bytes:
     """Fallback minimal valid PDF when reportlab is unavailable."""
-    title = getattr(doc, "title", "Certified Judicial Record")
-    auth = getattr(doc, "authority", "High Court / Regulator")
-    raw_text = getattr(doc, "raw_text", "Verbatim certified text.")
+    title = getattr(doc, "title", "Legal Intelligence Record")
+    auth = getattr(doc, "authority", "Media / Regulatory Feed")
+    doc_type = getattr(doc, "document_type", "JUDGMENT")
+    doc_type_val = doc_type.value if hasattr(doc_type, "value") else str(doc_type)
+    is_media = doc_type_val in ("NEWS_ARTICLE", "LEGAL_NEWS", "PRESS_RELEASE")
+    banner = "MEDIA & ENFORCEMENT INTELLIGENCE BRIEF" if is_media else "OFFICIAL CERTIFIED COURT RECORD"
     content = (
         f"%PDF-1.4\n"
         f"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
         f"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
         f"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n"
-        f"4 0 obj\n<< /Length 200 >>\nstream\n"
+        f"4 0 obj\n<< /Length 220 >>\nstream\n"
         f"BT\n/F1 14 Tf\n50 720 Td\n({auth}) Tj\n"
         f"/F1 10 Tf\n0 -30 Td\n({title[:60]}) Tj\n"
-        f"0 -30 Td\n(OFFICIAL CERTIFIED COURT RECORD) Tj\n"
+        f"0 -30 Td\n({banner}) Tj\n"
         f"ET\nendstream\nendobj\n"
         f"5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
-        f"xref\n0 6\n0000000000 65535 f\n0000000009 00000 n\n0000000058 00000 n\n0000000115 00000 n\n0000000261 00000 n\n0000000514 00000 n\n"
-        f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n594\n%%EOF\n"
+        f"xref\n0 6\n0000000000 65535 f\n0000000009 00000 n\n0000000058 00000 n\n0000000115 00000 n\n0000000261 00000 n\n0000000534 00000 n\n"
+        f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n614\n%%EOF\n"
     )
     return content.encode("latin1")
 
@@ -164,17 +167,28 @@ def generate_certified_document_pdf(doc: Any) -> bytes:
     story = []
 
     # 1. Authority Header
-    authority_name = getattr(doc, "authority", "") or "INDIAN JUDICIAL & REGULATORY REGISTRY"
+    doc_type = getattr(doc, "document_type", "JUDGMENT")
+    doc_type_val = doc_type.value if hasattr(doc_type, "value") else str(doc_type)
+    is_media_doc = doc_type_val in ("NEWS_ARTICLE", "LEGAL_NEWS", "PRESS_RELEASE")
+
+    authority_name = getattr(doc, "authority", "") or ("MEDIA / NEWS FEED" if is_media_doc else "INDIAN JUDICIAL & REGULATORY REGISTRY")
     authority_upper = authority_name.upper()
-    if "COURT" in authority_upper and not authority_upper.startswith("IN THE"):
+    if not is_media_doc and "COURT" in authority_upper and not authority_upper.startswith("IN THE"):
         authority_upper = f"IN THE {authority_upper}"
 
     story.append(Paragraph(authority_upper, court_header_style))
-    story.append(Paragraph("OFFICIAL CERTIFIED BENCH DOCKET & REGULATORY RECORD", sub_header_style))
+    story.append(
+        Paragraph(
+            "MEDIA &amp; ENFORCEMENT INTELLIGENCE BRIEF • NON-BINDING PRESS SUMMARY"
+            if is_media_doc
+            else "OFFICIAL CERTIFIED BENCH DOCKET &amp; REGULATORY RECORD",
+            sub_header_style,
+        )
+    )
     story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor("#1e3a8a"), spaceAfter=8))
 
     # 2. Document Title
-    title = getattr(doc, "title", "Certified Legal Record")
+    title = getattr(doc, "title", "Legal Record")
     story.append(Paragraph(title, doc_title_style))
 
     # 3. Metadata Table
@@ -182,22 +196,20 @@ def generate_certified_document_pdf(doc: Any) -> bytes:
     date_str = doc_date.strftime("%d %B %Y") if hasattr(doc_date, "strftime") else str(doc_date)[:10]
 
     cls = getattr(doc, "classification", None)
-    rel_score = getattr(cls, "relevance_score", "P0") if cls else "P0"
+    rel_score = getattr(cls, "relevance_score", "P2" if is_media_doc else "P0") if cls else ("P2" if is_media_doc else "P0")
     rel_val = rel_score.value if hasattr(rel_score, "value") else str(rel_score)
     tags_list = getattr(cls, "tags_json", None) or getattr(cls, "tags", []) or []
     tags_str = ", ".join(tags_list) if tags_list else "BANK_ACCOUNT_FREEZE, NCRP, CYBER_LAW"
 
     content_hash = getattr(doc, "content_hash", "CERTIFIED_IMMUTABLE")
-    doc_type = getattr(doc, "document_type", "JUDGMENT")
-    doc_type_val = doc_type.value if hasattr(doc_type, "value") else str(doc_type)
 
     meta_data = [
-        [Paragraph("<b>Certified Authority</b>", meta_key_style), Paragraph(authority_name, meta_val_style)],
-        [Paragraph("<b>Docket / Reference</b>", meta_key_style), Paragraph(title[:90], meta_val_style)],
+        [Paragraph("<b>Source Publisher</b>" if is_media_doc else "<b>Certified Authority</b>", meta_key_style), Paragraph(authority_name, meta_val_style)],
+        [Paragraph("<b>Headline / Reference</b>" if is_media_doc else "<b>Docket / Reference</b>", meta_key_style), Paragraph(title[:90], meta_val_style)],
         [Paragraph("<b>Date of Record</b>", meta_key_style), Paragraph(date_str, meta_val_style)],
-        [Paragraph("<b>Document Classification</b>", meta_key_style), Paragraph(f"{doc_type_val} • Priority {rel_val}", meta_val_style)],
+        [Paragraph("<b>Document Classification</b>", meta_key_style), Paragraph(f"{doc_type_val.replace('_', ' ')} • Priority {rel_val}", meta_val_style)],
         [Paragraph("<b>Legal Tags</b>", meta_key_style), Paragraph(tags_str, meta_val_style)],
-        [Paragraph("<b>Verification Hash</b>", meta_key_style), Paragraph(f"<code>SHA-256: {content_hash}</code> (Verified Immutable)", meta_val_style)],
+        [Paragraph("<b>Verification Hash</b>", meta_key_style), Paragraph(f"<code>SHA-256: {content_hash}</code> (Archived Immutable)", meta_val_style)],
     ]
 
     t = Table(meta_data, colWidths=[130, 410])
@@ -230,10 +242,15 @@ def generate_certified_document_pdf(doc: Any) -> bytes:
     if not HAS_REPORTLAB:
         return _generate_fallback_pdf(doc)
 
-    # 5. Verbatim Official Judgment / Circular Text
+    # 5. Verbatim Official Text or News Excerpt
     raw_text = getattr(doc, "raw_text", "") or ""
     if raw_text:
-        story.append(Paragraph("VERBATIM CERTIFIED PROCEEDINGS & OPERATIVE ORDERS", section_heading_style))
+        story.append(
+            Paragraph(
+                "PRESS EXCERPT &amp; INTELLIGENCE SUMMARY" if is_media_doc else "VERBATIM CERTIFIED PROCEEDINGS &amp; OPERATIVE ORDERS",
+                section_heading_style,
+            )
+        )
         # Split text into separate paragraphs to enable clean ReportLab page-breaking
         paragraphs = [p.strip() for p in raw_text.split("\n") if p.strip()]
         for para in paragraphs:
@@ -246,6 +263,10 @@ def generate_certified_document_pdf(doc: Any) -> bytes:
     story.append(Spacer(1, 14))
     story.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#94a3b8"), spaceAfter=6))
     notice_text = (
+        "<b>MEDIA INTELLIGENCE BRIEF • CYBER LAW WATCH AGENT</b><br/>"
+        "Generated from external news RSS reporting for situational awareness. This press brief is not an official court judgment or regulatory circular — verify the primary court docket before citing in pleadings."
+        if is_media_doc
+        else
         "<b>CERTIFIED AUTHENTIC COPY • CYBER LAW WATCH AGENT REGISTRY</b><br/>"
         "This official document is generated from certified regulatory feeds and verified judicial repositories. "
         "Admissible for statutory legal notices, Section 457/106 BNSS representations, and banking compliance audit."

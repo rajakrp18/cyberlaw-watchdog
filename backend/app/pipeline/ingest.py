@@ -3,6 +3,8 @@ import logging
 import uuid
 from datetime import datetime
 
+from typing import Tuple
+
 from sqlalchemy.future import select
 
 from app.database import AsyncSessionLocal
@@ -20,10 +22,102 @@ from app.services.rag_engine import index_documents
 
 logger = logging.getLogger(__name__)
 
+MEDIA_DOC_TYPES = {DocumentType.NEWS_ARTICLE, DocumentType.LEGAL_NEWS, DocumentType.PRESS_RELEASE}
 
-def build_fallback_analysis(title: str, authority: str, raw_text: str):
+PRIMARY_COURT_OR_REGULATOR_KEYS = (
+    "supreme court",
+    "high court",
+    "reserve bank",
+    "cert-in",
+    "home affairs",
+)
+
+OPINION_OR_GUIDE_MARKERS = (
+    "opinion |",
+    "opinion:",
+    "5 early signs",
+    "why educated",
+    "how to protect",
+    "how scammers",
+    "scam alerts",
+)
+
+
+def resolve_doc_and_source_type(authority: str, raw_doc_type: str = "") -> Tuple[DocumentType, SourceType]:
+    """
+    Preserves scraped document_type accurately instead of coercing media news
+    into JUDGMENT/CIRCULAR. Falls back safely by authority only when doc_type is unknown.
+    """
+    dt_clean = str(raw_doc_type or "").strip().upper()
+    doc_type = None
+    if dt_clean:
+        try:
+            doc_type = DocumentType(dt_clean)
+        except ValueError:
+            doc_type = None
+
+    auth_low = (authority or "").lower()
+    if doc_type is None or doc_type == DocumentType.UNKNOWN:
+        if any(k in auth_low for k in ("supreme court", "high court", "indian court")):
+            doc_type = DocumentType.JUDGMENT
+        elif any(k in auth_low for k in ("reserve bank", "cert-in", "home affairs")):
+            doc_type = DocumentType.CIRCULAR
+        else:
+            doc_type = DocumentType.NEWS_ARTICLE
+
+    if doc_type in MEDIA_DOC_TYPES:
+        source_type = SourceType.MEDIA
+    elif "court" in auth_low and any(k in auth_low for k in ("supreme", "high court", "indian court")):
+        source_type = SourceType.COURT
+    elif "home affairs" in auth_low or "i4c" in auth_low:
+        source_type = SourceType.MINISTRY
+    else:
+        source_type = SourceType.REGULATOR
+
+    return doc_type, source_type
+
+
+def enforce_priority_policy(
+    doc_type: DocumentType,
+    authority: str,
+    title: str,
+    raw_text: str,
+    candidate_score: RelevanceScore,
+) -> RelevanceScore:
+    """
+    Strict triage calibration:
+    - Primary binding SC/HC/RBI/CERT-In records can legitimately hold P0.
+    - Secondary press reports (`LEGAL_NEWS`) are capped at P1 (never P0).
+    - General media news / police blotters (`NEWS_ARTICLE`) are capped at P2
+      and opinion/awareness guides drop to P3.
+    """
+    title_low = (title or "").lower()
+    hay = f"{title_low} {(raw_text or '')[:1200].lower()}"
+
+    if doc_type == DocumentType.NEWS_ARTICLE:
+        if any(marker in title_low for marker in OPINION_OR_GUIDE_MARKERS):
+            return RelevanceScore.P3
+        if candidate_score in (RelevanceScore.P0, RelevanceScore.P1):
+            # Notable RBI/ED/payment intermediary freeze news stays P2 (background enforcement watch)
+            return RelevanceScore.P2
+        return candidate_score
+
+    if doc_type == DocumentType.LEGAL_NEWS:
+        if any(marker in title_low for marker in OPINION_OR_GUIDE_MARKERS):
+            return RelevanceScore.P3
+        if any(k in hay for k in ("supreme court", "high court", "writ", "quash", "sec 102", "section 102", "bnss 106", "rbi", "cert-in")):
+            return RelevanceScore.P1 if candidate_score == RelevanceScore.P0 else candidate_score
+        return RelevanceScore.P2 if candidate_score == RelevanceScore.P0 else candidate_score
+
+    return candidate_score
+
+
+def build_fallback_analysis(title: str, authority: str, raw_text: str, doc_type: str = "UNKNOWN"):
     """Deterministic cyber-law classification and impact note when LLM output is unavailable."""
     hay = f"{title} {authority} {raw_text[:2500]}".lower()
+    title_low = (title or "").lower()
+    resolved_dt, _ = resolve_doc_and_source_type(authority, doc_type)
+
     tags = []
     if any(k in hay for k in ["freeze", "debit block", "unfreeze", "lien", "102 crpc", "106 bnss"]):
         tags.append("BANK_ACCOUNT_FREEZE")
@@ -49,25 +143,63 @@ def build_fallback_analysis(title: str, authority: str, raw_text: str):
         if "DIGITAL_FRAUD" not in tags:
             tags.append("DIGITAL_FRAUD")
 
-    is_court_or_reg = any(k in authority.lower() for k in ["supreme court", "high court", "reserve bank", "cert-in", "home affairs"])
-    if any(k in hay for k in ["supreme court", "high court", "rbi", "cert-in", "freeze", "digital arrest"]):
-        relevance = RelevanceScore.P0 if is_court_or_reg else RelevanceScore.P1
+    is_primary_authority = (
+        resolved_dt not in MEDIA_DOC_TYPES
+        and any(k in (authority or "").lower() for k in PRIMARY_COURT_OR_REGULATOR_KEYS)
+    )
+    if resolved_dt == DocumentType.NEWS_ARTICLE:
+        if any(marker in title_low for marker in OPINION_OR_GUIDE_MARKERS):
+            relevance = RelevanceScore.P3
+        else:
+            relevance = RelevanceScore.P2
+    elif resolved_dt == DocumentType.LEGAL_NEWS:
+        if any(k in hay for k in ["supreme court", "high court", "writ", "quash", "sec 102", "section 102", "bnss 106"]):
+            relevance = RelevanceScore.P1
+        else:
+            relevance = RelevanceScore.P2
+    elif is_primary_authority and any(
+        k in hay for k in ["supreme court", "high court", "rbi", "cert-in", "freeze", "digital arrest"]
+    ):
+        relevance = RelevanceScore.P0
+    elif is_primary_authority:
+        relevance = RelevanceScore.P1
     else:
         relevance = RelevanceScore.P2
 
     cls_data = {
         "tags": tags[:5],
         "relevance": relevance,
-        "confidence": 0.88 if is_court_or_reg else 0.84,
-        "reasoning": f"Classified from statutory/enforcement keywords across {authority} source feed.",
+        "confidence": 0.88 if is_primary_authority else 0.78,
+        "reasoning": (
+            f"Classified from primary statutory/court markers ({authority})."
+            if is_primary_authority
+            else f"Classified as secondary {resolved_dt.value.replace('_', ' ').lower()} coverage from {authority}; priority bounded below binding P0 court precedents."
+        ),
     }
+    if resolved_dt in MEDIA_DOC_TYPES:
+        legal_status = (
+            "Legal Journalism / Secondary Court Coverage"
+            if resolved_dt == DocumentType.LEGAL_NEWS
+            else "Media Report / Awareness & Enforcement News"
+        )
+        caution = "Secondary press report — not a certified court order or regulatory circular. Obtain official docket/order before legal reliance."
+        what_changed = f"Reports enforcement, fraud, or court developments without issuing binding legal directions: {title}"
+    else:
+        legal_status = (
+            "Judicial Precedent / Court Proceeding"
+            if "court" in (authority or "").lower()
+            else "Regulatory / Enforcement Directive"
+        )
+        caution = "Verify certified court order or gazette copy on official registry before formal reliance in court pleadings."
+        what_changed = f"Highlights active enforcement or legal developments under Indian cyber-fraud and bank-lien frameworks: {title}"
+
     imp_data = {
         "what_happened": title,
-        "authority_detail": authority or "High Court / Cyber Enforcement Feed",
-        "legal_status": "Judicial Precedent / Court Proceeding" if "court" in authority.lower() else "Regulatory / Enforcement Report",
-        "what_changed": f"Highlights active enforcement or legal developments under Indian cyber-fraud and bank-lien frameworks: {title}",
+        "authority_detail": authority or "Media / Cyber Enforcement Feed",
+        "legal_status": legal_status,
+        "what_changed": what_changed,
         "practical_relevance": "Useful reference for tracking police freeze patterns, Digital Arrest restitution trends, and intermediary/bank compliance posture.",
-        "caution": "Verify certified court order or gazette copy on official registry before formal reliance in court pleadings.",
+        "caution": caution,
     }
     return cls_data, imp_data
 
@@ -129,12 +261,13 @@ async def run_ingestion_cycle():
                 continue
                 
             logger.info(f"✨ New Document Found: {doc_data.title}")
-            
-            src_type = SourceType.COURT if "court" in (doc_data.authority or "").lower() else SourceType.REGULATOR
+
+            doc_type, src_type = resolve_doc_and_source_type(
+                doc_data.authority or "", doc_data.document_type
+            )
             source_id = await get_or_create_source(session, doc_data.authority, src_type.value)
-            
+
             doc_id = uuid.uuid4()
-            doc_type = DocumentType.JUDGMENT if "court" in (doc_data.authority or "").lower() else DocumentType.CIRCULAR
 
             # Step 1: Run AI Pipeline before committing Document so the UI never sees empty tags/notes
             logger.info(f"🧠 Pushing {doc_data.title} to AI Pipeline...")
@@ -158,17 +291,23 @@ async def run_ingestion_cycle():
                 pipeline_err = str(e)
                 logger.warning(f"AI Pipeline invoke failed for {doc_data.title}, applying deterministic fallback: {e}")
 
-            fallback_cls, fallback_imp = build_fallback_analysis(doc_data.title, doc_data.authority, doc_data.raw_text)
+            fallback_cls, fallback_imp = build_fallback_analysis(
+                doc_data.title, doc_data.authority, doc_data.raw_text, doc_type.value
+            )
 
             if classification_output and not pipeline_err:
                 tags_list = [t.value if hasattr(t, "value") else str(t) for t in (classification_output.tags or [])] or fallback_cls["tags"]
-                rel_score = classification_output.relevance_score
+                rel_score = enforce_priority_policy(
+                    doc_type, doc_data.authority, doc_data.title, doc_data.raw_text, classification_output.relevance_score
+                )
                 conf_val = classification_output.confidence
                 reasoning_txt = classification_output.reasoning
                 req_review = classification_output.requires_lawyer_review
             else:
                 tags_list = fallback_cls["tags"]
-                rel_score = fallback_cls["relevance"]
+                rel_score = enforce_priority_policy(
+                    doc_type, doc_data.authority, doc_data.title, doc_data.raw_text, fallback_cls["relevance"]
+                )
                 conf_val = fallback_cls["confidence"]
                 reasoning_txt = fallback_cls["reasoning"]
                 req_review = True

@@ -536,7 +536,15 @@ async def trigger_sync(db: AsyncSession = Depends(get_db)) -> Any:
                 if res.scalar_one_or_none():
                     continue
 
-                src_name = sdoc.authority or "Legal Intelligence Network"
+                from app.pipeline.ingest import (
+                    build_fallback_analysis,
+                    enforce_priority_policy,
+                    resolve_doc_and_source_type,
+                )
+
+                src_name = sdoc.authority or "Media / News Feed"
+                doc_type, source_type = resolve_doc_and_source_type(src_name, sdoc.document_type)
+
                 src_res = await db.execute(select(Source).where(Source.name == src_name))
                 src = src_res.scalar_one_or_none()
                 if not src:
@@ -544,7 +552,7 @@ async def trigger_sync(db: AsyncSession = Depends(get_db)) -> Any:
                         id=uuid.uuid4(),
                         name=src_name,
                         url=sdoc.original_url,
-                        source_type=SourceType.COURT if "Court" in src_name else SourceType.REGULATOR
+                        source_type=source_type,
                     )
                     db.add(src)
                     await db.flush()
@@ -556,7 +564,7 @@ async def trigger_sync(db: AsyncSession = Depends(get_db)) -> Any:
                     title=sdoc.title,
                     original_url=sdoc.original_url,
                     authority=src_name,
-                    document_type=DocumentType.JUDGMENT if "Court" in src_name else DocumentType.CIRCULAR,
+                    document_type=doc_type,
                     raw_text=sdoc.raw_text,
                     summary=sdoc.title,
                     content_hash=sdoc.content_hash,
@@ -569,13 +577,17 @@ async def trigger_sync(db: AsyncSession = Depends(get_db)) -> Any:
                 db.add(doc)
                 await db.flush()
 
-                from app.pipeline.ingest import build_fallback_analysis
-                fallback_cls, fallback_imp = build_fallback_analysis(sdoc.title, src_name, sdoc.raw_text)
+                fallback_cls, fallback_imp = build_fallback_analysis(
+                    sdoc.title, src_name, sdoc.raw_text, doc_type.value
+                )
+                bounded_relevance = enforce_priority_policy(
+                    doc_type, src_name, sdoc.title, sdoc.raw_text, fallback_cls["relevance"]
+                )
 
                 cls = Classification(
                     id=uuid.uuid4(),
                     document_id=doc.id,
-                    relevance_score=fallback_cls["relevance"],
+                    relevance_score=bounded_relevance,
                     confidence=fallback_cls["confidence"],
                     reasoning=fallback_cls["reasoning"],
                     tags_json=fallback_cls["tags"]
@@ -606,7 +618,7 @@ async def trigger_sync(db: AsyncSession = Depends(get_db)) -> Any:
     active_sources = await db.scalar(select(func.count(Source.id))) or 8
 
     if newly_ingested:
-        msg = f"Discovered & Ingested {len(newly_ingested)} new ruling(s) from {newly_ingested[-1].authority}."
+        msg = f"Discovered & Ingested {len(newly_ingested)} new record(s) from {newly_ingested[-1].authority}."
     else:
         msg = f"All {active_sources} authoritative sources verified & up to date (Total: {total} records)."
 

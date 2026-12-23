@@ -220,20 +220,28 @@ const PRIORITY_OPTIONS: DropdownOption[] = [
   },
   {
     value: "P2",
-    label: "P2 • Background",
-    sublabel: "Monitoring & contextual updates",
+    label: "P2 • News & Monitoring",
+    sublabel: "Enforcement news & contextual updates",
     badge: "P2",
     badgeClass: "bg-blue-50 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30",
+  },
+  {
+    value: "P3",
+    label: "P3 • Opinion & Archive",
+    sublabel: "Awareness tips & editorial commentary",
+    badge: "P3",
+    badgeClass: "bg-slate-100 dark:bg-slate-500/20 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-500/30",
   },
 ];
 
 const AUTHORITY_OPTIONS: DropdownOption[] = [
-  { value: "ALL", label: "All Authorities", sublabel: "SC, High Courts & Central Regulators" },
+  { value: "ALL", label: "All Authorities", sublabel: "SC, High Courts, Regulators & Press" },
   { value: "Supreme Court", label: "Supreme Court of India", badge: "SC", badgeClass: "bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30" },
   { value: "High Court", label: "High Courts", badge: "HC", badgeClass: "bg-blue-50 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30" },
   { value: "Reserve Bank", label: "Reserve Bank of India", badge: "RBI", badgeClass: "bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30" },
   { value: "CERT-In", label: "CERT-In (MeitY)", badge: "CERT", badgeClass: "bg-cyan-50 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border-cyan-200 dark:border-cyan-500/30" },
   { value: "Home Affairs", label: "MHA / I4C (NCRP 1930)", badge: "MHA", badgeClass: "bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30" },
+  { value: "NEWS_MEDIA", label: "News & Legal Media", badge: "NEWS", badgeClass: "bg-violet-50 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-500/30" },
 ];
 
 const DATE_OPTIONS: DropdownOption[] = [
@@ -890,7 +898,12 @@ export default function Dashboard() {
 
       if (filterPriority !== "ALL" && pScore !== filterPriority) return false;
 
-      if (filterAuthority !== "ALL" && !authority.toLowerCase().includes(filterAuthority.toLowerCase())) {
+      if (filterAuthority === "NEWS_MEDIA") {
+        if (doc.document_type !== "NEWS_ARTICLE" && doc.document_type !== "LEGAL_NEWS") return false;
+      } else if (
+        filterAuthority !== "ALL" &&
+        !authority.toLowerCase().includes(filterAuthority.toLowerCase())
+      ) {
         return false;
       }
 
@@ -1064,7 +1077,7 @@ export default function Dashboard() {
           <StatCard
             title="Total Ingested"
             value={documents.length.toString()}
-            subtitle="Judgments & Circulars"
+            subtitle="Judgments, Circulars & Media"
             accent="blue"
             icon={<FileText className="h-4 w-4 text-blue-600 dark:text-cyan-400" />}
           />
@@ -1484,7 +1497,11 @@ export default function Dashboard() {
 
                         <td className="py-2.5 px-3 whitespace-nowrap">
                           <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200">
-                            {doc.authority.includes("Supreme") ? (
+                            {doc.document_type === "NEWS_ARTICLE" || doc.document_type === "LEGAL_NEWS" ? (
+                              <span className="bg-violet-50 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/30 text-[9px] px-1.5 py-0.5 rounded font-black tracking-wide">
+                                NEWS
+                              </span>
+                            ) : doc.authority.includes("Supreme") ? (
                               <span className="bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 text-[9px] px-1.5 py-0.5 rounded font-black tracking-wide">
                                 SC
                               </span>
@@ -1528,8 +1545,14 @@ export default function Dashboard() {
                         </td>
 
                         <td className="py-2.5 px-3 whitespace-nowrap">
-                          <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 uppercase">
-                            {doc.document_type}
+                          <span
+                            className={`px-2 py-0.5 rounded text-[9px] font-bold border uppercase ${
+                              doc.document_type === "NEWS_ARTICLE" || doc.document_type === "LEGAL_NEWS"
+                                ? "bg-violet-50/80 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-500/30"
+                                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                            }`}
+                          >
+                            {(doc.document_type || "DOCUMENT").replace(/_/g, " ")}
                           </span>
                         </td>
 
@@ -1594,6 +1617,8 @@ export default function Dashboard() {
                                 ? "bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30"
                                 : doc.classification?.relevance_score === "P2"
                                 ? "bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30"
+                                : doc.classification?.relevance_score === "P3"
+                                ? "bg-slate-100 dark:bg-slate-500/20 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-500/30"
                                 : "bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30"
                             }`}
                           >
@@ -2190,12 +2215,16 @@ export default function Dashboard() {
               <div className="space-y-1 pr-6 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30">
-                    {selectedDoc.document_type || "LEGAL DOCUMENT"}
+                    {(selectedDoc.document_type || "LEGAL DOCUMENT").replace(/_/g, " ")}
                   </span>
                   <span
                     className={`text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded border ${
                       (selectedDoc.classification?.relevance_score || "P1") === "P0"
                         ? "bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30"
+                        : selectedDoc.classification?.relevance_score === "P2"
+                        ? "bg-blue-50 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30"
+                        : selectedDoc.classification?.relevance_score === "P3"
+                        ? "bg-slate-100 dark:bg-slate-500/20 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-500/30"
                         : "bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30"
                     }`}
                   >
@@ -3135,11 +3164,12 @@ export default function Dashboard() {
                 <div className="bg-white dark:bg-[#10182B] border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
                   <div className="p-3.5 flex flex-col sm:flex-row sm:items-center gap-2">
                     <span className="font-bold text-slate-900 dark:text-white sm:w-48 shrink-0">
-                      Priority (P0 / P1 / P2)
+                      Priority (P0 / P1 / P2 / P3)
                     </span>
                     <span className="text-slate-600 dark:text-slate-300">
-                      <strong>P0</strong> = Immediate court precedent or binding directive; <strong>P1</strong> = High
-                      enforcement priority; <strong>P2</strong> = Background compliance or news context.
+                      <strong>P0</strong> = Binding Supreme/High Court precedent or mandatory RBI/CERT-In directive;{" "}
+                      <strong>P1</strong> = High enforcement SOP or legal court news coverage;{" "}
+                      <strong>P2</strong> = Police/fraud press monitoring; <strong>P3</strong> = Opinion &amp; awareness guides.
                     </span>
                   </div>
                   <div className="p-3.5 flex flex-col sm:flex-row sm:items-center gap-2">
@@ -3271,7 +3301,9 @@ function EnhancedFeedItem({
       return "bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30";
     if (s === "P1")
       return "bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30";
-    return "bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30";
+    if (s === "P2")
+      return "bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30";
+    return "bg-slate-100 dark:bg-slate-500/20 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-500/30";
   };
 
   const whatChanged = doc.impact_note?.what_changed || doc.impact_note?.what_happened || "";
@@ -3292,8 +3324,13 @@ function EnhancedFeedItem({
             </span>
           )}
           <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-            {doc.document_type || "DOCUMENT"}
+            {(doc.document_type || "DOCUMENT").replace(/_/g, " ")}
           </span>
+          {(doc.document_type === "NEWS_ARTICLE" || doc.document_type === "LEGAL_NEWS") && (
+            <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/30">
+              NEWS
+            </span>
+          )}
           <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">{doc.authority}</span>
           <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
             • {addedFmt.date} {addedFmt.time}

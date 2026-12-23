@@ -38,6 +38,7 @@ class SourceType(str, enum.Enum):
     GAZETTE = "GAZETTE"
     MINISTRY = "MINISTRY"
     ADVISORY = "ADVISORY"
+    MEDIA = "MEDIA"
 
 class DocumentType(str, enum.Enum):
     JUDGMENT = "JUDGMENT"
@@ -48,6 +49,8 @@ class DocumentType(str, enum.Enum):
     DRAFT_RULE = "DRAFT_RULE"
     AMENDMENT = "AMENDMENT"
     PRESS_RELEASE = "PRESS_RELEASE"
+    LEGAL_NEWS = "LEGAL_NEWS"
+    NEWS_ARTICLE = "NEWS_ARTICLE"
     UNKNOWN = "UNKNOWN"
 
 class DocumentStatus(str, enum.Enum):

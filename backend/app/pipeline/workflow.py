@@ -29,9 +29,13 @@ async def classify_document(state: PipelineState) -> Dict[str, Any]:
     logger.info(f"Classifying document {state['document_id']}")
     
     system_prompt = """You are an expert Indian Cyber Law attorney.
-Your task is to classify incoming legal documents (judgments, circulars, advisories) for a law firm.
-Assign relevant tags and a priority score (P0 to P3) based on the impact on cybercrime matters.
-Be conservative: if unsure, require lawyer review."""
+Your task is to classify incoming legal records and news items for an Indian cyber law firm.
+Assign relevant legal tags and a strict priority score (P0 to P3):
+- P0 (Critical): ONLY primary binding Supreme Court / High Court writ judgments, interim orders, or mandatory RBI / CERT-In / MHA statutory directives with immediate compliance deadlines.
+- P1 (High): Secondary legal news reporting directly on an active High Court / Supreme Court order or regulatory freeze/directive (`LEGAL_NEWS`), or operational regulatory advisories. Never assign P0 to secondary news journalism.
+- P2 (Background): Police FIR/raid news, individual scam incident reports, bank fraud news coverage, or enforcement statistics (`NEWS_ARTICLE`).
+- P3 (Archive): General awareness explainers, opinion/editorial columns, consumer safety tips, or commentary articles.
+Be conservative: never treat a news article or opinion column as a binding P0 court judgment."""
 
     human_prompt = f"""
 Title: {state['title']}

@@ -1,15 +1,14 @@
 # ⚖️ Cyber Law Watch Agent (LexSentry)
 
 > **Autonomous Regulatory & Judicial Intelligence Counsel for Indian Cyber Law Practice**  
-> Continuous real-time monitoring of Supreme Court & High Court precedents, RBI directions, CERT-In advisories, and I4C/NCRP 1930 SOP protocols with automated CMS matter impact mapping, Gemini-powered legal RAG copilot, and certified evidence transcripts.
+> Real-time monitoring of Supreme Court & High Court judgments, RBI directions, CERT-In advisories, MHA/I4C NCRP 1930 protocols, and curated cyber-legal press — paired with structure-aware Hybrid RAG (SQLite FTS5 BM25 + `gemini-embedding-001` RRF), verifiable CMS matter mapping, context-aware PDF briefs, and an Apple Liquid Glass console.
 
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI%200.110+-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![Next.js 14](https://img.shields.io/badge/Frontend-Next.js%2014-000000.svg?logo=next.js&logoColor=white)](https://nextjs.org)
+[![Next.js 14](https://img.shields.io/badge/Frontend-Next.js%2014%20(Static%20SPA)-000000.svg?logo=next.js&logoColor=white)](https://nextjs.org)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue.svg?logo=python&logoColor=white)](https://www.python.org)
-[![SQLite Async](https://img.shields.io/badge/Database-SQLite%20Async%20(aiosqlite)-003B57.svg?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![Google Gemini](https://img.shields.io/badge/AI-Google%20Gemini%20Flash-4285F4.svg?logo=google&logoColor=white)](https://ai.google.dev)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20x64%20|%20Linux%20|%20Docker-brightgreen.svg)]()
-[![Status](https://img.shields.io/badge/Status-Production%20Verified-success.svg)]()
+[![SQLite FTS5](https://img.shields.io/badge/Database-SQLite%20Async%20%2B%20FTS5-003B57.svg?logo=sqlite&logoColor=white)](https://sqlite.org)
+[![Google Gemini](https://img.shields.io/badge/AI-Gemini%20Flash%20%2B%20gemini--embedding--001-4285F4.svg?logo=google&logoColor=white)](https://ai.google.dev)
+[![Docker & Render](https://img.shields.io/badge/Deploy-Multi--Stage%20Docker%20%2F%20Render-46E3B7.svg?logo=docker&logoColor=white)](./Dockerfile)
 
 ---
 
@@ -17,690 +16,392 @@
 
 1. [Executive Overview](#-executive-overview)
 2. [Legal Problem Landscape & Statutory Scope](#-legal-problem-landscape--statutory-scope)
-3. [Authoritative Jurisdictional Source Matrix](#-authoritative-jurisdictional-source-matrix)
-4. [System Architecture](#-system-architecture)
-5. [Core Features & Modules](#-core-features--modules)
-6. [How to Run the Project (Step-by-Step)](#-how-to-run-the-project)
-   - [Mode 1: Standalone Native Desktop App (Windows .exe)](#mode-1-standalone-native-desktop-app-windows-exe)
-   - [Mode 2: Unified Developer Runner (`python run.py`)](#mode-2-unified-developer-runner-python-runpy)
-   - [Mode 3: Concurrent Full-Stack Dev Mode (Dual Server)](#mode-3-concurrent-full-stack-dev-mode-dual-server)
-   - [Mode 4: Docker & Docker Compose Containerized Deployment](#mode-4-docker--docker-compose-containerized-deployment)
-   - [Mode 5: Headless API-Only Mode](#mode-5-headless-api-only-mode)
-7. [Environment Configuration & API Keys](#-environment-configuration--api-keys)
-8. [Interactive REST API Reference](#-interactive-rest-api-reference)
-9. [Database Seeding & Pre-Populated Jurisprudence](#-database-seeding--pre-populated-jurisprudence)
-10. [Website & Client Intranet Integration](#-website--client-intranet-integration)
-11. [Security, Ethics & Anti-Hallucination Safeguards](#-security-ethics--anti-hallucination-safeguards)
+3. [Authoritative Source & Priority Triage Matrix](#-authoritative-source--priority-triage-matrix)
+4. [System & Hybrid RAG Architecture](#-system--hybrid-rag-architecture)
+5. [Core Features & Liquid Glass UI](#-core-features--liquid-glass-ui)
+6. [Docker & Render Cloud Deployment Architecture (Deep Dive)](#-docker--render-cloud-deployment-architecture-deep-dive)
+7. [Security, Per-Browser BYOK & Anti-Hallucination Safeguards](#-security-per-browser-byok--anti-hallucination-safeguards)
+8. [How to Run Locally & in Containers (Step-by-Step)](#-how-to-run-locally--in-containers-step-by-step)
+9. [Environment Configuration & Model Fallback](#-environment-configuration--model-fallback)
+10. [REST API Reference](#-rest-api-reference)
+11. [Database Schema, Seeding & Sample Data Note](#-database-schema-seeding--sample-data-note)
 12. [Repository Directory Structure](#-repository-directory-structure)
 13. [Troubleshooting & FAQ](#-troubleshooting--faq)
-14. [License & Confidentiality](#-license--confidentiality)
 
 ---
 
 ## 📋 Executive Overview
 
-The **Cyber Law Watch Agent (LexSentry)** is an enterprise-grade autonomous intelligence and regulatory compliance system engineered specifically for Indian cyber litigation practitioners, criminal appellate advocates, in-house general counsels, and fintech compliance officers.
+**Cyber Law Watch Agent (LexSentry)** is an end-to-end Applied AI & Document Intelligence system built for Indian cyber litigation advocates, criminal appellate counsel, and fintech/banking compliance teams.
 
-Unlike generic search bots or ungrounded generative AI wrappers, this system is purpose-built to navigate the intricate, high-stakes statutory and constitutional realities of Indian cyber law practice. It continuously monitors, ingests, verifies, classifies, and maps fast-moving judicial precedents and regulatory directions into court-ready litigation strategies and active client matter advisories.
+Instead of functioning as a generic LLM chat wrapper or mixing news articles with binding court orders, LexSentry enforces strict **source provenance**, **verifiable retrieval telemetry**, and **Lawyer-in-the-Loop governance**:
 
-### Key Value Propositions
-
-- **Sub-Second Precedent Intelligence**: Replaces hours of fragmented court registry searches with real-time automated monitoring across constitutional courts and regulatory gazettes.
-- **Hash-Verified Evidentiary Integrity**: Ingests verbatim certified transcripts (2,000–4,600 characters) and authentic PDFs (`/docs/*.pdf`) with 1-click clipboard extraction for drafting petitions.
-- **Automated CMS Matter Impact Mapping**: Instantly identifies which active client files (e.g. payment aggregators, fintechs, directors) are impacted by incoming judgments and drafts **T-63 Associate Action Plans**.
-- **Dual Quoted Sources (Zero Hallucination)**: Gemini-powered Legal RAG copilot strictly grounds every answer in certified case transcripts and quotes verifiable PDF paths.
-- **Strict Lawyer-in-the-Loop Review**: Enforces advocate sign-off before notices or advisories are dispatched, preserving attorney-client privilege and preventing professional liability.
+- **Truthful Source & Priority Separation**: Strictly distinguishes primary judicial/regulatory records (`JUDGMENT`, `CIRCULAR`, `ADVISORY`, `GUIDELINE`) from secondary legal journalism (`LEGAL_NEWS`) and general media coverage (`NEWS_ARTICLE`), preventing police blotters or opinion articles from inflating `P0` alerts or masquerading as High Court orders.
+- **Structure-Aware Hybrid Legal RAG**: Splits rulings cleanly along structural legal headings (`FINAL ORDER`, `OPERATIVE DIRECTIONS`, numbered clauses), normalizes Indian legal citations (`W.P.(Crl.) 123/2024`, `SLP(Crl) 4419/2026`, `RBI/2026-27/88`, `Sec 102 CrPC`), and fuses **SQLite FTS5 BM25** + **`gemini-embedding-001`** dense vectors via **Reciprocal Rank Fusion (RRF)** with two hard abstention gates.
+- **Drag-and-Drop Focused Case RAG**: Drag any record card or table row directly into the Cyber Watch Copilot (or click **Ask AI**) to pin all of its sections (`focus_document_id`) while retrieving supporting primary SC/HC/RBI precedents across the corpus.
+- **Single-Container Cloud Deployment & Per-Browser BYOK**: Ships with a production multi-stage `Dockerfile` serving the pre-built Next.js static SPA from FastAPI on a single origin (`~132–136 MB` RAM), plus isolated per-browser Gemini API key injection (`X-Gemini-Api-Key` via `contextvars` + `localStorage`) so public cloud deployments stay safe with zero shared keys.
 
 ---
 
 ## ⚖️ Legal Problem Landscape & Statutory Scope
 
-The exponential explosion of online financial frauds, digital arrest extortion syndicates, and cybercrime complaints in India has led law enforcement agencies to frequently invoke emergency seizure powers under:
-- **Section 102 of the Code of Criminal Procedure (Cr.P.C., 1973)** / **Section 106 of the Bharatiya Nagarik Suraksha Sanhita (BNSS, 2023)**
-- **Information Technology Act, 2000 (Sections 43A, 66C, 66D, 70B, 79)**
-- **Digital Personal Data Protection Act, 2023 (DPDP Act)**
+Online financial frauds, multi-layered mule chains, and "Digital Arrest" extortion syndicates routinely trigger automated emergency account freezes across India under:
 
-This has created critical systemic bottlenecks for digital businesses and innocent account holders:
+- **Section 102 Cr.P.C., 1973 / Section 106 BNSS, 2023** (Police bank account seizure & mandatory reporting to the jurisdictional Magistrate `"forthwith"` under `102(3)` / `106(3)`)
+- **Section 457 Cr.P.C. / Section 503 BNSS, 2023** (Magistrate interim custody & victim fund restitution orders)
+- **Information Technology Act, 2000** (`Sections 43A, 66C, 66D, 70B, 79`)
+- **CERT-In Directions (2022–2026)** (Mandatory 6-hour cyber incident disclosure & 180-day domestic log retention)
+- **MHA / I4C NCRP 1930 SOP & RBI Master Directions** (Layer-1 to Layer-6 lien marking, zero customer liability timelines, and AI mule detection)
 
 ```
-[Online Cyber Fraud Report on NCRP 1930]
-                 │
-                 ▼
-[Police Cyber Cell Issues Automated Sec 102 Requisition to Bank]
-                 │
-                 ▼
-┌─────────────────────────────────────────────────────────────┐
-│ CRITICAL PRACTICE CHALLENGES:                               │
-│ 1. Cascading Mule Freezes: Multi-tier account blocks        │
-│    (Layer 1 -> Layer 2 -> Layer 3 merchants).               │
-│ 2. Disproportionate Freezes: Freezing crores in payroll     │
-│    over a disputed sum of Rs. 15,000.                       │
-│ 3. Magistrate Non-Compliance: Police fail to notify the    │
-│    jurisdictional Magistrate "forthwith" under 102(3)/106(3)│
-│ 4. Delayed Incident Reporting: CERT-In 6-hour mandate       │
-│    violations triggering regulatory penalties.              │
-└─────────────────────────────────────────────────────────────┘
-                 │
-                 ▼
-[LexSentry Agent Matches Precedent & Generates Defense Tasks]
+[Fraud Report on NCRP 1930]
+            │
+            ▼
+[Cyber Cell Sec 102 CrPC / Sec 106 BNSS Notice to Bank]
+            │
+            ├──► Total account freeze vs. disputed lien amount
+            ├──► Delay beyond 30 days without Magistrate reporting (Sec 102(3))
+            ├──► Downstream Layer-3/5 innocent merchant freezes
+            └──► Victim Sec 457 CrPC / Sec 503 BNSS restitution claims
+            │
+            ▼
+[LexSentry Ingests -> Triages P0–P3 -> Matches CMS Files -> Drafts Memos & RAG Answers]
 ```
-
-### Core Legal Issues Handled by the Agent
-
-| Legal Challenge | Statutory Basis | Key Precedent & Regulatory Mandate | System Action |
-| :--- | :--- | :--- | :--- |
-| **Total vs. Partial Debit Freeze** | Sec 102 Cr.P.C. / Sec 106 BNSS | *Karnataka HC W.P. 28912/2024* & *SC W.P.(Crl.) 123/2024* | Restricts freeze to specific disputed lien; unlocks operational balances. |
-| **Non-Reporting to Magistrate** | Sec 102(3) Cr.P.C. / Sec 106(3) BNSS | *Delhi HC W.P.(C) 4410/2024* | Generates statutory demand to Bank Nodal Officer to lift invalid freeze. |
-| **Mule Account Cascades** | NCRP 1930 / I4C Protocols | *Telangana HC Crl.P. 8831/2024* | Initiates 14-day fast-track merchant clearance with GST invoice matching. |
-| **Digital Arrest Scam Recovery** | Sec 457 Cr.P.C. / Sec 503 BNSS | *Bombay HC W.P. 5122/2024* | Drafts Magistrate petition for victim fund restitution from seized balances. |
-| **6-Hour Cyber Incident Disclosure** | IT Act Sec 70B / CERT-In Directions | *CERT-In Advisory Gazette 2024* | Alerts compliance counsel; generates log preservation audit checklists. |
-| **Bank Liability for Unauthorized Debits** | RBI Circulars & Banking Ombudsman | *RBI Master Direction on Customer Liability* | Drafts formal representation for zero customer liability within 3-day window. |
 
 ---
 
-## 🏛️ Authoritative Jurisdictional Source Matrix
+## 🏛️ Authoritative Source & Priority Triage Matrix
 
-The agent strictly enforces judicial hierarchy. **District and Taluka courts (`services.ecourts.gov.in`) are intentionally and strictly excluded**, as they lack constitutional writ jurisdiction and do not create binding appellate precedent for Indian cyber law.
+LexSentry separates **primary enforceable authorities** from **secondary media reporting** across scrapers, AI classification (`workflow.py`), deterministic fallback (`ingest.py`), PDF headers (`pdf_generator.py`), and UI badges:
 
-The system continuously scans, parses, and cross-verifies from:
-
-| Authority Tier | Regulatory / Judicial Body | Official Registry Portal | Verified 3rd-Party Repository | Binding Jurisdictional Reach |
+| Document Type | Source / Feed Origin | Authority & Badge | Priority Bounds | Legal Weight |
 | :--- | :--- | :--- | :--- | :--- |
-| **Apex Court (SC)** | **Supreme Court of India** | [sci.gov.in](https://www.sci.gov.in) | [Indian Kanoon SCI Index](https://indiankanoon.org) | Pan-India (Article 141 of Constitution) |
-| **High Court (HC)** | **High Court of Delhi** | [delhihighcourt.nic.in](https://delhihighcourt.nic.in) | [Delhi HC Registry](https://indiankanoon.org) | NCT of Delhi / Union Jurisdiction |
-| **High Court (HC)** | **High Court of Karnataka** | [karnatakahiqhicourt.kar.nic.in](https://karnatakahiqhicourt.kar.nic.in) | [Karnataka HC Cases](https://indiankanoon.org) | Karnataka / Bengaluru Tech Corridor |
-| **High Court (HC)** | **High Court of Judicature at Bombay** | [bombayhighcourt.nic.in](https://bombayhighcourt.nic.in) | [Bombay HC Writ Div](https://indiankanoon.org) | Maharashtra & Goa / Financial Capital |
-| **High Court (HC)** | **High Court for the State of Telangana** | [tshc.gov.in](https://tshc.gov.in) | [Telangana HC Cyber Bench](https://indiankanoon.org) | Telangana / Cyberabad Jurisdiction |
-| **Regulator (REG)** | **Reserve Bank of India (RBI)** | [rbi.org.in](https://rbi.org.in) | [RBI Department of Supervision](https://rbi.org.in) | All Regulated Scheduled Banks & NBFCs |
-| **Regulator (REG)** | **CERT-In (MeitY)** | [cert-in.org.in](https://www.cert-in.org.in) | [CERT-In Gazette Advisories](https://cert-in.org.in) | All Intermediaries & System Entities |
-| **Ministry (MIN)** | **MHA / I4C (NCRP 1930)** | [cybercrime.gov.in](https://cybercrime.gov.in) | [NCRP 1930 Mule SOP Portal](https://cybercrime.gov.in) | National Cyber Police Coordination |
+| **`JUDGMENT`** | Supreme Court, High Courts, Indian Kanoon (`/doc/...`), Seeded Certified Bench PDFs | `Supreme Court of India` (`SC`), `High Court of ...` (`HC`) | **`P0` / `P1`** | Primary binding or persuasive judicial precedent |
+| **`CIRCULAR` / `ADVISORY` / `GUIDELINE`** | RBI (`rbi.org.in`), CERT-In (`cert-in.org.in`), MHA/I4C (`cybercrime.gov.in`) | `Reserve Bank of India`, `CERT-In (MeitY)`, `Ministry of Home Affairs / I4C` (`REG`) | **`P0` / `P1`** | Statutory & regulatory compliance mandate |
+| **`LEGAL_NEWS`** | Bar & Bench, LiveLaw, or press articles explicitly reporting a Court ruling/bail/writ order | Actual publisher name (`Bar and Bench`, `LiveLaw`, `Outlook Money`, etc.) (`NEWS`) | **`P1` max** (never `P0`) | Secondary court coverage — verify primary order before filing |
+| **`NEWS_ARTICLE`** | Google News RSS police blotters, FIR/arrest reports, ED raid news, opinion/awareness pieces | Actual publisher extracted from RSS `<source>` / title (`The420.in`, `LiveMint`, `The Times of India`, `NDTV Profit`, etc.) (`NEWS`) | **`P2`** (enforcement news) / **`P3`** (opinions & awareness guides) | Situational intelligence — never stamped as an official court docket |
+
+> [!IMPORTANT]
+> **Defense-in-Depth Priority Policy (`enforce_priority_policy`)**: Even if Gemini or a live RSS feed encounters `"Supreme Court"` or `"Digital Arrest"` inside a `The420.in` commentary or `LiveMint` news article, the pipeline deterministically preserves the real media publisher, sets `NEWS_ARTICLE` / `LEGAL_NEWS`, caps priorities below `P0`, and switches the generated ReportLab PDF header to **`MEDIA & ENFORCEMENT INTELLIGENCE BRIEF • NON-BINDING PRESS SUMMARY`**.
 
 ---
 
-## 🏗️ System Architecture
+## 🏗️ System & Hybrid RAG Architecture
 
 ```mermaid
 flowchart TD
-    subgraph Sources["Official Judicial & Regulatory Sources"]
-        SC["Supreme Court of India<br/>(sci.gov.in)"]
-        HC["High Courts: DL / KA / BOM / TEL<br/>(Official Portals)"]
-        RBI["Reserve Bank of India<br/>(rbi.org.in)"]
-        CERT["CERT-In / MeitY<br/>(cert-in.org.in)"]
-        I4C["MHA / I4C NCRP 1930<br/>(cybercrime.gov.in)"]
+    subgraph Sources["Ingestion Sources"]
+        SC["Supreme Court & Indian Kanoon<br/>(Primary Judgments)"]
+        REG["RBI / CERT-In / MHA I4C<br/>(Circulars & SOPs)"]
+        NEWS["Legal News & Google News RSS<br/>(Publisher-Normalized Media Feeds)"]
     end
 
-    subgraph Ingestion["Ingestion & Verification Engine"]
-        SCRAPERS["Multi-Source Ingestion Engine<br/>(HTTPX + Playwright + BeautifulSoup + RSS)"]
-        DEDUP["Content-Hash Deduplicator<br/>(SHA-256 Fingerprinting)"]
-        PDF_GEN["Certified Document Engine<br/>(ReportLab + pdfplumber)"]
+    subgraph Ingestion["Triage, Chunking & Indexing Pipeline"]
+        DEDUP["SHA-256 Content Deduplicator"]
+        TRIAGE["LangGraph Classifier + Deterministic Guardrail<br/>(Enforces P0–P3 & Media Isolation)"]
+        PDF["Context-Aware ReportLab PDF Engine<br/>(Bench Docket vs Media Brief)"]
+        CHUNK["Structure-Aware Chunker + Citation ID Normalizer<br/>(950 chars / 150 overlap + W.P./RBI/Sec IDs)"]
+        INDEX["SQLite FTS5 BM25 + gemini-embedding-001 Vectors"]
     end
 
-    subgraph CoreBackend["FastAPI Backend Engine (Port 8080)"]
-        ROUTER["Modular REST API (/api/v1)"]
-        DB[(Local SQLite Async<br/>lexsentry.db via aiosqlite)]
-        PIPELINE["LangGraph Automation Pipeline"]
-        RAG["Legal RAG Engine<br/>(Google Gemini + Statutory Ratio Fallback)"]
+    subgraph Backend["FastAPI Single-Origin Server"]
+        MW["BYOK Middleware (X-Gemini-Api-Key via contextvars)"]
+        API["REST API (/api/v1/*)"]
+        RAG["Hybrid RRF Engine (BM25 + Dense Cosine, K=60)"]
+        GATES["Abstention Gates (Missing Citation / Cosine < 0.56)"]
+        STATIC["Static SPA Mount (/frontend/out)"]
     end
 
-    subgraph Frontend["Presentation Layer (Port 3000 / App Window)"]
-        UI["Next.js 14 Legal Console"]
-        LEDGER["Structured Audit Ledger<br/>(P0 / P1 / P2 Prioritization)"]
-        VIEWER["Split Evidence Viewer<br/>(PDF Preview + Copyable Transcripts)"]
-        MATTER["CMS Matter Impact Mapping<br/>(T-63 Litigation Tasks)"]
-        COPILOT["Panoramic Copilot Drawer<br/>(Multi-turn Legal Drafting)"]
-        CONFIG["In-App API Key Diagnostic Modal"]
+    subgraph Frontend["Next.js 14 Apple Liquid Glass UI"]
+        LEDGER["Audit Ledger & Card Grid (P0–P3, SC/HC/REG/NEWS)"]
+        CMS["CMS Matter Matching & AI Draft Case Action"]
+        COPILOT["Panoramic / Drag-and-Drop Focused Copilot Drawer"]
+        KEYUI["In-App BYOK Key Modal (localStorage in prod)"]
     end
 
-    subgraph User["Advocate & Counsel Review"]
-        LAWYER["Advocate Sign-Off<br/>(Adv. Amit Kumar Gupta, MD)"]
-    end
-
-    SC & HC & RBI & CERT & I4C --> SCRAPERS
-    SCRAPERS --> DEDUP --> PDF_GEN --> ROUTER
-    ROUTER <--> DB
-    ROUTER <--> PIPELINE
-    ROUTER <--> RAG
-    ROUTER <--> UI
-    UI --> LEDGER & VIEWER & MATTER & COPILOT & CONFIG
-    LEDGER & MATTER --> LAWYER
-    LAWYER -->|Submit Review Decision| ROUTER
+    SC & REG & NEWS --> DEDUP --> TRIAGE --> PDF
+    TRIAGE --> CHUNK --> INDEX
+    INDEX <--> RAG --> GATES --> API
+    MW --> API
+    API <--> STATIC <--> Frontend
 ```
 
-### Technology Stack Matrix
+### How the Legal RAG Pipeline Works (`backend/app/services/rag_engine.py` & `copilot.py`)
 
-| Layer | Technology | Version | Purpose |
+1. **Structure-Aware Legal Chunking**:
+   - Detects structural legal headings via regex (`FINAL ORDER`, `OPERATIVE DIRECTIONS`, `RATIO DECIDENDI`, `BANK OBLIGATIONS`, numbered clauses) and keeps `ORDER` blocks separated while merging tiny consecutive headers up to `MAX_CHUNK_CHARS = 950` (`CHUNK_OVERLAP_CHARS = 150`).
+   - Prepends `[Document: <Title> | Authority: <Authority> | Type: <DocType> | Section: <Section>]` to every chunk so downstream sections never lose court or docket attribution, and always appends a structured `STRUCTURED LEGAL RATIO & IMPACT SUMMARY` chunk.
+2. **Citation Identifier Normalization**:
+   - `extract_legal_id_tokens()` extracts canonical tokens such as `W.P.(Crl.) 123/2024`, `SLP(Crl) 4419/2026`, `RBI/2026-27/92`, `CIAD-2026-0047`, and bidirectional statutory aliases (`Section 102` ↔ `sec_102` / `section_102`) directly into `document_chunks_fts.normalized_text`.
+3. **Hybrid Retrieval + Reciprocal Rank Fusion (`RRF_K = 60`)**:
+   - Supports `"hybrid"` (default), `"dense"`, and `"bm25"` retrieval modes (`CopilotQuery.retrieval_mode`).
+   - Queries SQLite FTS5 `bm25(document_chunks_fts, 2.5, 1.5, 1.2, 1.0)` alongside normalized `gemini-embedding-001` (`RETRIEVAL_QUERY`) cosine similarity, fuses ranks with `1 / (60 + rank)`, adds an exact-ID match boost (`+0.008 * exact_hits`), and caps per-document chunks (`max_chunks_per_doc = 2`) unless overridden by Focused Mode.
+4. **Focused Case RAG (`focus_document_id`)**:
+   - Dragging a row/card or clicking **Ask AI** pins up to 4 sections of the selected document (`PINNED CASE • ...`) first, enriches the cross-corpus retrieval query with its title, tags, and `what_changed`, and fetches supporting binding rulings alongside it.
+5. **Hard Abstention & Zero-Hallucination Gates (`copilot.py`)**:
+   - **Gate 1 (Missing Explicit Named Citation)**: Extracts explicit writ/circular numbers (e.g., `RBI/2027/999`) from the question and abstains immediately if absent from the entire corpus.
+   - **Gate 2 (Out-of-Corpus Semantic Floor)**: When unpinned and `top_dense_score < 0.56` with `bm25_hits == 0`, returns an abstention warning instead of forcing irrelevant citations.
+   - **Gate 3 (Prompt Abstention & Retrieval-Only Fallback)**: Instructs Gemini to begin with `ABSTAIN:` if `[E1..Ek]` lacks proof; when offline or unconfigured, returns ranked verbatim retrieved excerpts cleanly.
+
+---
+
+## ⚡ Core Features & Liquid Glass UI
+
+- **Apple iOS Liquid Glass Light & Dark Themes (`globals.css` + `page.tsx`)**: Translucent pearlescent frost panels (`ios-glass`, `ios-glass-card`, `ios-glass-pill`), crisp contrast in both themes, custom Cyber Law Watch Agent shield-and-scales branding (`favicon.ico` + multi-DPI `icon-*.png` / `logo.png`), and responsive Ledger Table + Card Grid views (20 / 50 records per page).
+- **Dual IST Timestamp Tracking (`Added` vs. `Pub`) & `NEW` Badges**: Tracks database ingestion timestamp (`retrieval_date`) separately from original court/press date (`publication_date`), renders `NEW` badges for items added in the last 6 hours or during live sync, and supports filtering (`2h`, `6h`, `Today`, `7d`, `30d`) plus sorting by *Newest Added*, *Article / Order Date*, or *Critical First (P0)*.
+- **Verifiable CMS Matter Matching & AI Draft Case Action**: Matches incoming documents by shared legal topic tags against 4 sample firm case files (`CY-2024-088`, `CY-2024-104`, `CY-2024-142`, `CY-2024-177`) showing exact match quality (`Strong Match 2/4 tags` vs `Topic Overlap 1/4 tags`) and generates 3-line partner-style associate memos (`POST /api/v1/documents/{id}/generate-task`).
+- **Context-Aware PDF Viewer & Dynamic Generation**: Serves verified static bench copies in `frontend/public/docs/*.pdf` or generates clean multi-page ReportLab PDFs on demand via `/api/v1/documents/{id}/pdf` — automatically formatting primary court dockets differently from media intelligence briefs.
+- **Advocate Sign-Off & Partner Client Advisories**: Preserves review audit history (`LawyerReview` tracking `previous_decision`), defaults advocate identity cleanly to `Raj Poddar` with an editable **Edit Sign-Off** toggle, and drafts full executive client advisory emails via `/api/v1/alert/generate`.
+- **Transparent RAG Chunk Telemetry Drawer**: Every Copilot answer exposes clickable **Citations (`% Match`)** and an expandable **Retrieved Chunks (`BM25 Rank`, `Dense Cosine`, `RRF Score`, Section & Excerpt)** inspector so lawyers can audit exactly why the model answered the way it did.
+
+---
+
+## 🐳 Docker & Render Cloud Deployment Architecture (Deep Dive)
+
+This project uses a **unified, single-container multi-stage Docker architecture** designed specifically to deploy cleanly on **Render Free Tier (512 MB RAM)** or any Docker host without CORS headaches, exposed secrets, or heavy browser binaries.
+
+### How the Multi-Stage [`Dockerfile`](./Dockerfile) Works
+
+| Stage | Base Image | Actions & Build Optimization | Why It Was Designed This Way |
 | :--- | :--- | :--- | :--- |
-| **Frontend Framework** | **Next.js (App Router)** | 14.2+ | Server-side rendering, client transitions, modular layouts. |
-| **Frontend Language** | **TypeScript / React 18** | React 18 | Strict type safety, real-time reactive state, component isolation. |
-| **Styling & UI Components** | **Tailwind CSS + Lucide Icons** | 3.4+ | Sleek dark-mode legal console, responsive panoramic drawer. |
-| **Markdown Rendering** | **React-Markdown** | 10.1+ | Renders structured advisory emails and legal opinions cleanly. |
-| **Backend Framework** | **FastAPI** | 0.110+ | Asynchronous REST API, OpenAPI docs, ultra-low latency (< 10ms). |
-| **ASGI Web Server** | **Uvicorn (Standard)** | 0.28+ | High-performance asynchronous HTTP server with hot-reload. |
-| **Database & ORM** | **SQLAlchemy 2.0 (Async) + aiosqlite** | 2.0+ | Fully asynchronous SQLite database; zero external DB server required. |
-| **AI / RAG Orchestration** | **LangChain & Google Gemini API** | 0.1.0+ | `gemini-3.5-flash-lite` / `gemini-flash-latest` with fallback. |
-| **Document Processing** | **ReportLab + pdfplumber** | 4.1+ | Generation of certified PDF judgments and precise text extraction. |
-| **Desktop Application** | **Chromium / Edge App Mode Launcher** | Native | 100% GUI windowed mode with zero terminal noise and auto-watchdog. |
+| **Stage 1 (`frontend-builder`)** | `node:20-alpine` | Copies `frontend/package*.json` → runs `npm ci` → sets `ARG NEXT_PUBLIC_API_BASE_URL=""` → runs `npm run build` (`output: 'export'` generates static HTML/JS/CSS in `/frontend/out`). | Eliminates Node.js from the final production container (~150 MB+ saved at runtime) and compiles same-origin relative API paths (`""`) so the UI calls `/api/v1/...` directly without cross-origin CORS issues. |
+| **Stage 2 (Runtime)** | `python:3.11-slim` | Installs minimal native libs (`curl`, `libxml2-dev`, `libxslt1-dev` for `lxml`), installs `backend/requirements.txt` (including `pydantic[email]` for `EmailStr` validation in `LoginRequest`), copies `backend/` and `--from=frontend-builder /frontend/out /app/frontend/out`. | Avoids Chromium/Playwright bloat (>1 GB image size that breaks free-tier builds/memory), runs a single `uvicorn` process inside `/app/backend` where FastAPI serves both `/api/v1/*` and the static Next.js SPA (`app.mount("/", StaticFiles(...))`). |
+| **Boot Command** | `uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}` | Binds dynamically to Render's injected `$PORT` (`10000` on Render, `8000` fallback elsewhere) with `APP_ENV=production` and `PYTHONUNBUFFERED=1`. | Verified production startup memory footprint is **`132.3 MB` RSS** (`135.7 MB` process tree total), giving generous headroom under Render's `512 MB` Free instance ceiling. |
+
+### Companion Deployment Files
+
+- **[`.dockerignore`](./.dockerignore)**: Strictly blocks `.git`, `.env`, `backend/.env`, `frontend/.env`, `backend/venv`, `frontend/node_modules`, `frontend/.next`, `frontend/out`, and `__pycache__` from ever entering the Docker build context. Your local Gemini API key and host `node_modules`/`venv` are never baked into container layers.
+- **[`render.yaml`](./render.yaml)**: Render Infrastructure-as-Code Blueprint configuring `runtime: docker`, `dockerfilePath: ./Dockerfile`, `healthCheckPath: /health`, `APP_ENV=production`, `GEMINI_MODEL=gemini-3.5-flash-lite`, and `GEMINI_API_KEY` (`sync: false` so Render keeps secrets out of Git).
+- **[`backend/requirements.txt`](./backend/requirements.txt)**: Includes `pydantic[email]` so `email-validator` + `dnspython` are always present inside clean Linux Docker builds (catching the `EmailStr` `ImportError` that only manifests when `venv` extras aren't listed explicitly).
+
+### Deploying on Render (Dashboard Web Service or Blueprint)
+
+1. Connect your GitHub repository (`main` branch) to Render via **New → Web Service** (with **Language: Docker**) or **New → Blueprint** (`render.yaml`).
+2. Leave **Docker Command** blank (uses `Dockerfile` `CMD`) and set **Health Check Path** to `/health`.
+3. Configure Environment Variables in Render:
+   - `APP_ENV` = `production`
+   - `GEMINI_MODEL` = `gemini-3.5-flash-lite`
+   - `GEMINI_API_KEY` = *(Optional — leave blank if you want each visitor to enter their own key privately in the UI)*
+4. Click **Deploy web service**. *(Note: Render Free tier services spin down after inactivity and store SQLite changes on an ephemeral disk unless upgraded to a persistent disk mount.)*
 
 ---
 
-## ⚡ Core Features & Modules
+## 🔒 Security, Per-Browser BYOK & Anti-Hallucination Safeguards
 
-### 1. Structured Audit Ledger (P0 / P1 / P2 Prioritization)
-- Real-time ledger displaying Title & Citation, Authority & Source Type, Retrieval Date, Legal Topic Tags, Relevance Score, Matched Matters, and Lawyer Review Status.
-- **Priority Categorization**:
-  - `P0 (Critical / Direct Precedent)`: Immediate injunctions, writ rulings quashing bank debit freezes, Supreme Court constitutional interpretations.
-  - `P1 (High Strategic Relevance)`: Regulatory master directions (RBI), CERT-In mandatory disclosure guidelines, standard operating procedures.
-  - `P2 (Informational / Advisory)`: Cyber cell circulars, public advisories, general compliance guidelines.
-- **Dual Authority Links**: Every entry provides dual clickable hyperlinks:
-  1. Direct link to the certified Court Registry / Regulatory Gazette.
-  2. Direct link to the authenticated 3rd-party legal report (Indian Kanoon).
+When deploying an AI app publicly with `GEMINI_API_KEY` left empty on the server, naive apps either break completely or save a visitor's key into the shared backend environment where other visitors could use their quota. LexSentry prevents both:
 
-### 2. Verified Full-Text Transcript & Evidence Viewer
-- Advocates cannot rely on compressed summaries for court submissions. The system embeds full verbatim certified transcripts (2,000–4,600 characters) covering:
-  - Cause Title, Coram, and Advocates' Appearances.
-  - Complete Factual Matrix of the cyber fraud / freeze.
-  - Statutory Interpretation of Section 102 Cr.P.C. / Section 106 BNSS.
-  - Operative Directions, Mandates, and Relief Granted.
-- **Split Evidence Viewer**: Allows advocates to view the authentic certified PDF alongside structured text with an instant **"Copy Extracted Text"** button.
-
-### 3. CMS Matter Impact Mapping & T-63 Litigation Task Generator
-- Automatically cross-references incoming rulings against internal law firm active case files:
-  - `CY-2024-088`: Apex Global Logistics (3rd-Layer Debit Freeze, ₹14,50,000 disputed vs ₹2.4 Cr balance).
-  - `CY-2024-104`: Vikramaditya Traders (NCRP Mule Account Lien, ICICI Bank).
-  - `CY-2024-142`: FinSecure Payment Aggregators (6-hour CERT-In incident disclosure & 180-day log preservation).
-  - `CY-2024-177`: Col. (Retd.) K. R. Somani (Digital Arrest Scam victim fund restitution, ₹48 Lakh trapped).
-- **T-63 Associate Action Generator**: Instantly drafts concrete litigation next steps (e.g., *File Section 457 Cr.P.C. petition before Bengaluru Cyber Magistrate; serve formal demand notice on HDFC Bank Nodal Officer*).
-
-### 4. Partner-Grade AI Client Advisory Generator
-- Generates professional, ready-to-dispatch executive client advisories in Markdown format with one click.
-- Structure includes:
-  - Formal Subject Line (e.g. `URGENT LEGAL ADVISORY: High Court of Karnataka Directives on Bank Debit Freezes`).
-  - Executive Summary & Ratio Decidendi.
-  - Critical Operational & Compliance Impacts.
-  - Strategic Recommended Next Steps for In-House Legal and Nodal Teams.
-
-### 5. Cyber Practice Intelligence Copilot (Legal RAG)
-- Conversational legal copilot powered by Google Gemini API with fallback to verified local statutory ratios.
-- **Statutory Drafting Engine**:
-  - Drafts court applications under **Section 457 Cr.P.C. / Section 503 BNSS, 2023** for defreezing accounts.
-  - Drafts formal representation letters to Bank Nodal Officers citing Magistrate notification failures under Section 102(3).
-- **Dual Quoted Sources**: Every answer references exact certified PDF filenames (e.g. `[Certified PDF: /docs/kar_hc_28912_2024.pdf]`) with deep links that open the document in the Evidence Viewer.
-
-### 6. Lawyer-in-the-Loop Review System
-- Eliminates professional liability and unauthorized practice of law risks.
-- Advocates review each document and record a formal sign-off:
-  - `RELEVANT` / `NOT_RELEVANT`
-  - `NEEDS_SENIOR_REVIEW`
-  - `APPLY_TO_MATTER`
-  - `APPROVED_TO_KNOWLEDGE_BASE`
-- Records reviewer identity (Default: `Adv. Amit Kumar Gupta (MD)`) and timestamp in the audit database.
-
-### 7. In-App API Key Diagnostic & Hot-Reload Panel
-- Built-in key modal accessible via the 🔑 key icon in the dashboard header.
-- Performs a live ping roundtrip against the Google Generative AI model catalog to test validity, quota, and latency without server restarts.
-- Securely stores the key to `.env` and hot-reloads it in memory instantly.
+| Safeguard Layer | Behavior in Development (`APP_ENV=development`) | Behavior in Cloud Production (`APP_ENV=production`) |
+| :--- | :--- | :--- |
+| **Per-Browser BYOK Key Isolation** | Optional (`X-Gemini-Api-Key` still overrides `.env` per request if passed). | Clicking **🔑 API Key Config → Save** stores the key **strictly in that user's browser `localStorage` (`lexsentry_byok_gemini_key`)**, never on the server. Every API call sends `X-Gemini-Api-Key`, which FastAPI middleware binds exclusively to the current async task via Python `contextvars` (`set_request_gemini_key` / `reset_request_gemini_key`) and clears right after the request completes. |
+| **Server Key Write Lock (`POST /api/v1/config/gemini-save`)** | Validates & writes key cleanly to local `backend/.env` and live `settings`. | Returns **HTTP `403 Forbidden`** so no public visitor can overwrite or persist a key onto the shared cloud container. (`/api/v1/config/gemini-status` reports `"key_source": "browser"` vs `"server"` vs `"none"`.) |
+| **Host Shutdown / Browser Open Lock** | Active for Windows Desktop `.exe` / local launcher. | `/api/v1/shutdown` returns **HTTP `403`**, and `/api/v1/open-url` is disabled in production. |
+| **Git & Docker Secret Protection** | `.gitignore` and `.dockerignore` exclude all `.env` files. | Verified clean builds with zero hardcoded API credentials. |
+| **Lawyer-in-the-Loop & Abstention** | AI outputs include disclaimers & require advocate sign-off. | Missing explicit citations and low-similarity queries trigger deterministic abstention instead of hallucinated case numbers. |
 
 ---
 
-## 🚀 How to Run the Project
-
-The Cyber Law Watch Agent supports **5 distinct running modes** tailored for different workflows (end-user testing, standalone desktop use, full-stack development, and containerized deployment).
+## 🚀 How to Run Locally & in Containers (Step-by-Step)
 
 > [!NOTE]
-> **Pre-Seeded Sample Database (`lexsentry.db`)**: `lexsentry.db` is intentionally included in the repository root as pre-seeded sample data containing verified landmark judicial precedents, certified transcripts, and active client matters for instant offline local evaluation with zero database setup.
-> 
-> **Windows Quick-Launchers (`run_all.bat` / `run_all.ps1`)**: Committed directly in the project root as 1-click convenience launchers for Windows evaluators to spin up both the FastAPI backend and Next.js frontend concurrently.
+> **Pre-Seeded Sample Database (`lexsentry.db`)**: Committed intentionally as pre-seeded sample data (both root `lexsentry.db` and `backend/lexsentry.db` synced to 61 verified & reclassified records) so anyone cloning the repo can immediately evaluate rulings, CMS matching, PDF generation, and Hybrid RAG offline without running database migrations.  
+> **Windows Quick-Launchers (`run_all.bat` / `run_all.ps1`)**: Committed at the project root for 1-click dual-server startup during local evaluation.
 
----
-
-### Prerequisites
-
-| Component | Minimum Version | Required For |
-| :--- | :--- | :--- |
-| **Python** | 3.10+ (Recommended: 3.11 or 3.12) | Backend API, orchestrator, and test scripts |
-| **Node.js** | v18.0+ with npm | Frontend development (only needed if building Next.js from source) |
-| **Browser** | Microsoft Edge or Google Chrome | Desktop application app-mode window |
-| **Git** | Any recent version | Source code management |
-
----
-
-### Mode 1: Standalone Native Desktop App (Windows .exe)
-
-> 💡 **Best for:** Testers, advocates, and evaluators who want a zero-configuration, single-file native Windows desktop experience without touching terminals or installing Node.js.
-
-The repository includes a compiled, pre-bundled single-file Windows executable: `dist\CyberLawWatchAgent.exe`.
-
-#### How It Works:
-1. Double-click `dist\CyberLawWatchAgent.exe` (or run `.\dist\CyberLawWatchAgent.exe` from PowerShell).
-2. The executable automatically:
-   - Sets up an isolated internal runtime.
-   - Auto-seeds `lexsentry.db` with all verified precedents and authentic PDFs.
-   - Finds a free port (defaulting to 8080).
-   - Launches a dedicated, clean desktop application window (Chromium/Edge `--app` mode) with **no browser tabs, no address bar, and no terminal console**.
-   - Initiates a background watchdog that cleanly terminates background processes when you close the window.
+### Mode 1: Single-Command Local Desktop / Unified Runner (`python run.py`)
 
 ```powershell
-# From the project root in PowerShell:
-.\dist\CyberLawWatchAgent.exe
-```
-
----
-
-### Mode 2: Unified Developer Runner (`python run.py`)
-
-> 💡 **Best for:** Developers who want to run both backend and pre-built frontend with live backend reload using one single command.
-
-The unified `run.py` script automatically manages environment variables, verifies database seeding, finds free ports, starts the Uvicorn server, and launches your default browser or Chromium app window.
-
-#### Step 1: Create and Activate Python Virtual Environment
-Open PowerShell or Command Prompt in the project root:
-
-```powershell
-# Navigate to backend directory
+# 1. Create & activate backend Python virtual environment
 cd backend
-
-# Create virtual environment
 python -m venv venv
-
-# Activate virtual environment
-# Windows PowerShell:
-.\venv\Scripts\Activate.ps1
-# Windows Command Prompt:
-.\venv\Scripts\activate.bat
-# Linux/macOS:
-source venv/bin/activate
-
-# Install backend dependencies
+.\venv\Scripts\Activate.ps1        # Linux/macOS: source venv/bin/activate
 pip install -r requirements.txt
-```
 
-#### Step 2: Configure Environment Variables
-Copy `.env.example` to `.env` in the `backend/` directory:
-
-```powershell
-# From the backend directory
+# 2. (Optional) Configure local backend/.env
 Copy-Item .env.example .env
-```
+# Edit backend\.env with your GEMINI_API_KEY (or leave blank and enter in UI modal)
 
-Open `backend\.env` in any editor (Notepad, VS Code) and set your Gemini API Key:
-```env
-APP_ENV=development
-SECRET_KEY=cyberlaw-watch-agent-secret-key-32chars
-GEMINI_API_KEY=AIzaSy...your_gemini_api_key_here
-GEMINI_MODEL=gemini-3.5-flash-lite
-CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://127.0.0.1:8080
-```
-*(If you don't have a Gemini API key yet, leave it blank; the app will boot with full built-in statutory ratios, and you can add your key via the in-app UI later!)*
-
-#### Step 3: Run the Orchestrator
-Return to the project root and run:
-
-```powershell
+# 3. Return to root and launch (starts FastAPI + opens Edge/Chrome App window on port 8080)
 cd ..
 python run.py
 ```
 
-The script will display:
-```
-[LAUNCHER] Python  : C:\cyber_watch_agent\backend\venv\Scripts\python.exe
-[LAUNCHER] Starting server on http://127.0.0.1:8080 ...
-✔ Server ONLINE — opening http://127.0.0.1:8080
-```
-Your standalone app window will open automatically in 2–5 seconds!
+*(Note: Build `frontend/out` first with `cd frontend && npm install && npm run build` whenever editing frontend TypeScript/CSS before running `python run.py` or Docker.)*
 
----
+### Mode 2: Concurrent Full-Stack Dev Mode (HMR on Port `3000` + API on Port `8080`)
 
-### Mode 3: Concurrent Full-Stack Dev Mode (Dual Server)
-
-> 💡 **Best for:** Full-stack developers editing the React/Next.js frontend with live Hot Module Replacement (HMR) and modifying the FastAPI backend simultaneously.
-
-In this mode, the FastAPI backend runs on **Port 8080** and the Next.js development server runs on **Port 3000**.
-
-#### Quick Method (Windows 1-Click Scripts):
-
-- **PowerShell:**
-  ```powershell
-  .\run_all.ps1
-  ```
-- **Command Prompt / Double-click:**
-  ```cmd
-  run_all.bat
-  ```
-
-#### Manual Two-Terminal Setup:
-
-**Terminal 1 — FastAPI Backend (Port 8080):**
+**1-Click Windows Launchers:**
 ```powershell
-cd c:\cyber_watch_agent\backend
-.\venv\Scripts\activate
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8080 --reload
+.\run_all.ps1   # PowerShell (starts backend :8080 + Next.js dev :3000 + opens browser)
 ```
-*Backend is now live at `http://127.0.0.1:8080` with interactive Swagger docs at `http://127.0.0.1:8080/docs`.*
+or double-click `run_all.bat`.
 
-**Terminal 2 — Next.js Frontend (Port 3000):**
-```powershell
-cd c:\cyber_watch_agent\frontend
-npm install
-npm run dev
-```
-*Frontend is now live at `http://localhost:3000` with instant hot-reloading.*
-
----
-
-### Mode 4: Docker & Docker Compose Containerized Deployment
-
-> 💡 **Best for:** Production server deployment, Linux VM hosting (AWS EC2, GCP Compute Engine, DigitalOcean), or staging environments.
-
-Create a `docker-compose.yml` in the project root:
-
-```yaml
-version: '3.8'
-
-services:
-  backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: cyberlaw_backend
-    restart: always
-    ports:
-      - "8080:8080"
-    environment:
-      - APP_ENV=production
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - GEMINI_MODEL=gemini-3.5-flash-lite
-      - CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080
-    volumes:
-      - ./backend/lexsentry.db:/app/lexsentry.db
-      - ./backend/storage:/app/storage
-
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: cyberlaw_frontend
-    restart: always
-    ports:
-      - "3000:3000"
-    environment:
-      - NEXT_PUBLIC_API_URL=http://backend:8080
-    depends_on:
-      - backend
-```
-
-Build and launch containers:
+**Manual Two Terminals (Windows / Linux / macOS):**
 ```bash
-docker-compose up --build -d
-```
-Stop containers:
-```bash
-docker-compose down
-```
-
----
-
-### Mode 5: Headless API-Only Mode
-
-> 💡 **Best for:** Using the Cyber Law Watch Agent as a backend microservice to feed existing enterprise law firm intranets or custom dashboards.
-
-```powershell
+# Terminal 1 — FastAPI Backend (Port 8080)
 cd backend
-.\venv\Scripts\activate
-uvicorn app.main:app --host 0.0.0.0 --port 8080 --workers 4
+uvicorn app.main:app --host 127.0.0.1 --port 8080 --reload
+
+# Terminal 2 — Next.js Frontend Dev Server (Port 3000)
+cd frontend
+npm install && npm run dev
 ```
+- UI: `http://localhost:3000`
+- Backend API & Swagger Docs: `http://127.0.0.1:8080/docs`
+
+### Mode 3: Single-Container Production Docker Run (Same as Render)
+
+```bash
+# Build unified multi-stage image (compiles Next.js SPA + Python backend)
+docker build -t cyberlaw-watch-agent .
+
+# Run locally (pass optional GEMINI_API_KEY, or leave blank for browser BYOK)
+docker run -d \
+  --name cyberlaw-watch \
+  -p 8000:8000 \
+  -e PORT=8000 \
+  -e APP_ENV=production \
+  -e GEMINI_API_KEY="" \
+  -e GEMINI_MODEL="gemini-3.5-flash-lite" \
+  cyberlaw-watch-agent
+```
+Open `http://localhost:8000` (single origin for both UI and API).
+
+### Mode 4: Standalone Windows Native App (`dist\CyberLawWatchAgent.exe`)
+
+```powershell
+.\dist\CyberLawWatchAgent.exe
+```
+Launches an isolated Chromium/Edge `--app` desktop window backed by auto-seeded `lexsentry.db` and an auto-shutdown watchdog when closed.
 
 ---
 
-## 🔑 Environment Configuration & API Keys
+## 🔑 Environment Configuration & Model Fallback
 
-All configuration is managed through environment variables or the `backend/.env` file.
+Configuration is loaded by [`backend/app/config.py`](./backend/app/config.py):
 
-| Variable Name | Default Value | Description |
+| Variable | Default | Description |
 | :--- | :--- | :--- |
-| `APP_ENV` | `development` | Environment mode (`development` or `production`). |
-| `SECRET_KEY` | `change-me` | Secret key used for cryptographic signatures and session tokens. |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `1440` | Session / JWT expiration time in minutes (default: 24 hours). |
-| `DATABASE_URL` | `sqlite+aiosqlite:///lexsentry.db` | Async SQLAlchemy database URL (SQLite or PostgreSQL). |
-| `GEMINI_API_KEY` | `""` | Google Gemini API key for Legal RAG Copilot and Advisory Generator. |
-| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Model identifier (`gemini-3.5-flash-lite`, `gemini-flash-latest`). |
-| `STORAGE_DIR` | `./storage` | Directory where uploaded filings and cached judgment files reside. |
-| `CORS_ORIGINS` | `http://localhost:3000,...` | Comma-delimited origins permitted for cross-origin requests. |
-
-### How to Get a Free Google Gemini API Key:
-1. Visit [Google AI Studio](https://aistudio.google.com/app/apikey).
-2. Sign in with your Google account.
-3. Click **Create API Key**.
-4. Paste the key into `backend/.env` or enter it directly via the **🔑 API Key Config** modal in the top right of the dashboard.
+| `APP_ENV` | `development` | `development` or `production` (enables BYOK-only UI save & locks `/shutdown` and `/gemini-save`). |
+| `SECRET_KEY` | `change-me` | Secret key for token/session helpers. |
+| `DATABASE_URL` | `sqlite+aiosqlite:///.../backend/lexsentry.db` | Async SQLAlchemy DB URL (defaults to `backend/lexsentry.db`; overridden by `run.py` to root/AppData when needed). |
+| `GEMINI_API_KEY` | `""` | Optional server-side Gemini API key. Can be omitted in cloud production when using per-browser BYOK (`X-Gemini-Api-Key`). |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Primary generation model. Runtime calls automatically cascade across fallback aliases (`gemini-3.5-flash-lite` → `gemini-flash-lite-latest` → `gemini-3.5-flash`) if quota/thinking limits hit. |
+| `CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Comma-separated CORS origins (not needed on single-origin Docker/Render deploys). |
 
 ---
 
-## 📡 Interactive REST API Reference
+## 📡 REST API Reference
 
-The FastAPI backend automatically provides an interactive OpenAPI / Swagger UI at:
-👉 **`http://127.0.0.1:8080/docs`** (or alternative ReDoc at `http://127.0.0.1:8080/redoc`).
+Interactive Swagger docs are available locally at `/docs` and OpenAPI JSON at `/api/v1/openapi.json`.
 
-### Key Endpoints
-
-| HTTP Method | Route | Description | Request Payload / Params |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/health` | Server health check and system identity. | *None* |
-| `GET` | `/api/v1/dashboard/stats` | High-level statistics (discovered, reviewed, pending). | *None* |
-| `GET` | `/api/v1/documents/` | List all ingested rulings, circulars, and advisories. | Optional query params: `status`, `authority` |
-| `POST` | `/api/v1/documents/sync` | Trigger live ingestion watchdog to ingest pending rulings. | *None* |
-| `POST` | `/api/v1/documents/{id}/review` | Record advocate sign-off decision on a document. | `{"decision": "APPROVED_TO_KNOWLEDGE_BASE", "notes": "..."}` |
-| `POST` | `/api/v1/copilot/ask` | Query the Gemini Legal RAG engine. | `{"question": "Can police freeze entire account under Sec 102?", "limit": 6}` |
-| `POST` | `/api/v1/alert/generate` | Generate formal client advisory email in Markdown. | `{"document_id": "<uuid>"}` |
-| `GET` | `/api/v1/config/gemini-status` | Return current Gemini API status and masked key. | *None* |
-| `POST` | `/api/v1/config/gemini-validate` | Perform live roundtrip ping against Google AI API. | `{"api_key": "AIzaSy..."}` |
-| `POST` | `/api/v1/config/gemini-save` | Persist new API key to `.env` and hot-reload. | `{"api_key": "AIzaSy..."}` |
-| `GET` | `/api/v1/sources/` | List all registered court and regulatory sources. | *None* |
-
-### Example cURL Queries
-
-#### 1. Ask the Legal Copilot
-```bash
-curl -X POST "http://127.0.0.1:8080/api/v1/copilot/ask" \
-     -H "Content-Type: application/json" \
-     -d '{
-       "question": "What is the Karnataka High Court ruling regarding bank account lien marking?",
-       "limit": 5
-     }'
-```
-
-#### 2. Validate Gemini API Key Live
-```bash
-curl -X POST "http://127.0.0.1:8080/api/v1/config/gemini-validate" \
-     -H "Content-Type: application/json" \
-     -d '{"api_key": "AIzaSyYourApiKeyHere"}'
-```
-
-#### 3. Generate Client Advisory Email
-```bash
-curl -X POST "http://127.0.0.1:8080/api/v1/alert/generate" \
-     -H "Content-Type: application/json" \
-     -d '{"document_id": "00000000-0000-0000-0000-000000000001"}'
-```
+| Method | Endpoint | Purpose |
+| :--- | :--- | :--- |
+| `GET` | `/health` | Container & Render health check (`{"status": "ok", "app": "Cyber Law Watch Agent"}`). |
+| `GET` | `/api/v1/documents/` | List documents with classifications, impact notes, reviews (`sort_by=ingested\|published`, `skip`, `limit`). |
+| `GET` | `/api/v1/documents/{id}` | Retrieve full document metadata, extracted text, impact note, and review audit trail. |
+| `GET` | `/api/v1/documents/{id}/pdf` | Serve static certified PDF from `/docs/*` or dynamically render context-aware ReportLab PDF. |
+| `POST` | `/api/v1/documents/sync` | Run live ingestion queue + `LegalNewsRSSScraper` with publisher/type separation, priority bounds, and vector indexing. |
+| `POST` | `/api/v1/documents/{id}/review` | Submit/update advocate validation decision (`APPROVED_TO_KNOWLEDGE_BASE`, etc.) with audit trail. |
+| `POST` | `/api/v1/documents/{id}/generate-task` | Draft a 3-line comparative CMS Case Action memo (`Relevance`, `Associate Action`, `Caveat`) via Gemini or offline template. |
+| `POST` | `/api/v1/copilot/ask` | Hybrid Legal RAG endpoint (`question`, `limit`, `retrieval_mode: hybrid\|dense\|bm25`, `focus_document_id`, `history`). Supports `X-Gemini-Api-Key`. |
+| `POST` | `/api/v1/alert/generate` | Generate a partner-grade Markdown Client Advisory Alert email from a document's impact note. |
+| `GET` | `/api/v1/config/gemini-status` | Return active status, masked key, `key_source` (`browser\|server\|none`), `model`, and `app_env`. |
+| `POST` | `/api/v1/config/gemini-validate` | Live roundtrip key validation against Google `generativelanguage.googleapis.com/v1beta/models`. |
+| `POST` | `/api/v1/config/gemini-save` | Persist key to `backend/.env` in `development` (returns `403` in `production`). |
+| `GET` | `/api/v1/sources/` | List registered judicial, regulatory, and media sources. |
 
 ---
 
-## 🗄️ Database Seeding & Pre-Populated Jurisprudence
+## 🗄️ Database Schema, Seeding & Sample Data Note
 
-The system comes pre-loaded with landmark judgments and regulatory circulars in `lexsentry.db`. If you ever want to re-seed or rebuild the database from scratch, use the included utility scripts:
+LexSentry uses SQLite (`aiosqlite`) with two FTS5 virtual tables created lazily on startup/indexing:
 
-```powershell
-cd backend
-.\venv\Scripts\activate
+- **Core Relational Tables**: `sources`, `documents` (`publication_date` + `retrieval_date` + `document_type`), `classifications` (`tags_json`, `relevance_score`, `confidence`, `reasoning`), `impact_notes`, `lawyer_reviews`.
+- **Hybrid RAG Index Tables**: `document_chunks` (char spans, section titles, normalized `float32` `gemini-embedding-001` blobs) and `document_chunks_fts` (SQLite `FTS5` virtual table with `unicode61` tokenizer indexing `title`, `authority`, `section_title`, and canonical citation-normalized text).
 
-# 1. Reset and re-seed the core database with landmark rulings:
-python seed_db.py
-
-# 2. Generate authentic certified PDF judgment files:
-python create_authentic_court_judgments.py
-
-# 3. Test the live RBI scraper:
-python run_scraper.py
-```
-
-### Seeded Legal Precedents
-
-1. **Supreme Court of India — *W.P.(Crl.) 123/2024***: Bank Account Freeze under Sec 102 Cr.P.C.; Police cannot freeze accounts on mere suspicion without reporting to Magistrate; lien restricted to disputed amount.
-2. **High Court of Karnataka — *W.P. No. 28912/2024***: Debit Freeze limited strictly to disputed sum of ₹2,15,000; total debit freeze on operational account held illegal.
-3. **High Court of Delhi — *W.P.(C) 4410/2024***: Mandates strict compliance with Section 102(3) Cr.P.C. reporting within 30 days; failure vitiates freeze order.
-4. **High Court of Judicature at Bombay — *W.P. 5122/2024***: Indefinite NCRP Debit Freeze without Section 102 notice held illegal.
-5. **High Court for the State of Telangana — *Crl.P. 8831/2024***: Cyberabad Police multi-layer mule account protocol and 14-day administrative clearance window.
-6. **Reserve Bank of India — *Master Direction 2024***: Reporting of Cyber Security Incidents & Anomaly Detection in Mule Accounts within 4-hour window.
-7. **CERT-In (MeitY) — *Cyber Incident Mandate 2024***: 6-hour mandatory cyber incident disclosure and 180-day domestic log retention requirements.
-8. **MHA / I4C — *NCRP 1930 SOP Guidelines***: Multi-tier mule categorization protocol and victim restitution mechanisms.
-
----
-
-## 🌐 Website & Client Intranet Integration
-
-To integrate the **Cyber Law Watch Copilot** or **Audit Ledger** into an existing law firm portal (WordPress, Webflow, custom React intranet), LexSentry supports 4 seamless integration models:
-
-1. **Embeddable Floating Copilot Widget**: 1-minute drop-in script for law firm websites.
-2. **Full-Page Portal Embed (iFrame)**: Seamlessly embeds the full dashboard inside an authenticated client intranet.
-3. **Headless REST API**: Query endpoints directly from your firm's custom frontends.
-4. **Reverse Proxy Subpath**: Host under `yourfirm.com/cyber-watch/` via Nginx.
-
-👉 For comprehensive code snippets and setup details, see the complete guide:  
-**[WEBSITE_INTEGRATION_GUIDE.md](file:///c:/cyber_watch_agent/WEBSITE_INTEGRATION_GUIDE.md)**
-
----
-
-## 🔒 Security, Ethics & Anti-Hallucination Safeguards
-
-Legal applications carry strict ethical and fiduciary responsibilities. LexSentry implements four robust defense layers:
-
-1. **Lawyer-in-the-Loop Constraint**: The system acts strictly as an intelligence copilot. No court applications, statutory notices, or client communications can be dispatched without explicit human advocate review and sign-off.
-2. **Anti-Hallucination Grounding**: The RAG prompt strictly penalizes ungrounded statements and mandates quoting exact certified PDF filenames (`/docs/*.pdf`) and paragraph references.
-3. **Local Data Boundary**: Client case numbers (`CY-2024-*`), matter details, and draft petitions execute strictly within the local SQLite storage (`lexsentry.db`) and are never sent to external servers for training.
-4. **Git Push Protection & Secret Scanning**: All `.env` files, credentials, and API tokens are strictly ignored by `.gitignore` and protected against accidental public commits.
+Current pre-seeded ledger summary (`61` records):
+- **Primary Court & Regulatory Filings (`P0` = `13`, `P1` = `4`)**: Supreme Court (`SLP(Crl) 4419/2026`, `W.P.(Crl.) 123/2024`), High Courts of Delhi, Karnataka, Bombay, Telangana, Allahabad, RBI Master Directions (`RBI/2026-27/92`, `RBI/2026-27/88`), CERT-In (`CIAD-2026-0047`, `CI-2024-88`), and MHA/I4C NCRP 1930 SOPs.
+- **Legal Press & Cyber News Feeds (`P1` = `3` HC/SC coverage, `P2` = `39` enforcement news, `P3` = `2` opinions/tips)**: Properly attributed to original publishers (`Bar and Bench`, `LiveLaw`, `Outlook Money`, `The420.in`, `LiveMint`, `The Times of India`, `India Today`, `Hindustan Times`, etc.) as `LEGAL_NEWS` and `NEWS_ARTICLE`.
 
 ---
 
 ## 📁 Repository Directory Structure
 
-> 💡 *Note: `lexsentry.db` is intentionally included at the root as pre-seeded sample data so anyone evaluating the repository locally can immediately explore authentic rulings and test RAG queries without running manual database migrations.*
-
-```
+```text
 cyber_watch_agent/
-│
-├── dist/                                     # Standalone compiled desktop application
-│   ├── CyberLawWatchAgent.exe                # Single-file zero-dependency Windows desktop app
-│   └── lexsentry.db                          # Pre-seeded SQLite database bundle
-│
-├── backend/                                  # FastAPI Backend Application
+├── Dockerfile                        # Multi-stage Node 20 -> Python 3.11 production container build
+├── .dockerignore                     # Excludes .env, venv, node_modules, local build caches
+├── render.yaml                       # Render Docker Web Service Blueprint (/health check)
+├── backend/
 │   ├── app/
-│   │   ├── api/v1/                           # API Route Controllers
-│   │   │   ├── client_alert.py               # AI Client Advisory email generator
-│   │   │   ├── config.py                     # Gemini API key validation & persistence
-│   │   │   ├── copilot.py                    # Legal RAG Copilot engine
-│   │   │   ├── dashboard.py                  # High-level stats & metrics
-│   │   │   ├── documents.py                  # Document ledger & review endpoints
-│   │   │   └── sources.py                    # Source registry management
-│   │   ├── models/                           # SQLAlchemy ORM Models
-│   │   │   └── __init__.py                   # Document, Classification, Source, Review models
-│   │   ├── pipeline/                         # Ingestion & AI LangGraph workflow
-│   │   │   ├── ingest.py                     # Orchestrator for scrapers & deduplication
-│   │   │   ├── state.py                      # Pipeline state representations
-│   │   │   └── workflow.py                   # LangGraph state machine definition
-│   │   ├── scrapers/                         # Authoritative Scraper Modules
-│   │   │   ├── base.py                       # Abstract base scraper interface
-│   │   │   ├── indian_kanoon.py              # Kanoon legal judgment scraper
-│   │   │   ├── legal_news_rss.py             # Official RSS feed ingestion
-│   │   │   ├── meity.py                      # MeitY / CERT-In advisory scraper
-│   │   │   ├── rbi.py                        # RBI notifications scraper
-│   │   │   └── supreme_court.py              # Supreme Court registry scraper
+│   │   ├── api/v1/
+│   │   │   ├── client_alert.py       # Markdown client advisory generator
+│   │   │   ├── config.py             # Gemini status, live validation & dev-only .env save
+│   │   │   ├── copilot.py            # Hybrid RAG + Abstention Gates + Focused Case mode
+│   │   │   ├── dashboard.py          # Dashboard telemetry endpoint
+│   │   │   ├── documents.py          # Ledger CRUD, PDF streaming, live RSS sync & Case Action memos
+│   │   │   └── sources.py            # Registered sources router
+│   │   ├── models/__init__.py        # SQLAlchemy ORM models (SourceType.MEDIA, NEWS_ARTICLE, LEGAL_NEWS)
+│   │   ├── pipeline/
+│   │   │   ├── ingest.py             # Orchestrator + resolve_doc_and_source_type + enforce_priority_policy
+│   │   │   ├── state.py              # Pydantic structured classification/impact schemas
+│   │   │   └── workflow.py           # LangGraph classify + impact note pipeline
+│   │   ├── scrapers/
+│   │   │   ├── base.py               # Async HTTPX base scraper with rate limiter & retries
+│   │   │   ├── indian_kanoon.py      # Public SC/HC judgment scraper
+│   │   │   ├── legal_news_rss.py     # Bar & Bench + Google News RSS with publisher & doc_type classifier
+│   │   │   ├── meity.py              # MeitY / CERT-In advisory scraper
+│   │   │   ├── rbi.py                # RBI circulars & press releases scraper
+│   │   │   └── supreme_court.py      # Supreme Court registry scraper
 │   │   ├── services/
-│   │   │   └── pdf_generator.py              # Certified legal PDF generation engine
-│   │   ├── config.py                         # Settings & pydantic environment schema
-│   │   ├── database.py                       # SQLAlchemy async engine & session maker
-│   │   └── main.py                           # FastAPI application entrypoint & static mounting
-│   ├── .env.example                          # Sample environment configuration file
-│   ├── Dockerfile                            # Backend container specification
-│   ├── lexsentry.db                          # Active SQLite database file
-│   ├── requirements.txt                      # Python package dependencies
-│   ├── seed_db.py                            # Database population script
-│   └── run_scraper.py                        # Standalone scraper test runner
-│
-├── frontend/                                 # Next.js 14 Frontend Application
-│   ├── public/                               # Static assets and authentic documents
-│   │   ├── docs/                             # Certified court judgment PDFs
-│   │   │   ├── bom_hc_5122_2024.pdf          # Bombay HC Section 102 ruling
-│   │   │   ├── cert_in_advisory_2024.pdf     # CERT-In cybersecurity advisory
-│   │   │   ├── delhi_hc_4410_2024.pdf        # Delhi HC Magistrate notice ruling
-│   │   │   ├── i4c_mha_mule_sop.pdf          # NCRP 1930 mule protocol
-│   │   │   ├── kar_hc_28912_2024.pdf         # Karnataka HC partial lien ruling
-│   │   │   ├── rbi_circular_cyber_security.pdf # RBI Master Direction
-│   │   │   ├── sc_wp_crl_123_2024.pdf        # Supreme Court landmark precedent
-│   │   │   └── tel_hc_8831_2024.pdf          # Telangana HC 14-day clearance directive
-│   │   └── favicon.ico                       # Legal scales application icon
+│   │   │   ├── gemini_client.py      # BYOK contextvars + Gemini multi-model fallback REST client
+│   │   │   ├── pdf_generator.py      # Context-aware ReportLab PDF builder (Bench Docket vs Media Brief)
+│   │   │   └── rag_engine.py         # Structure-aware chunker, ID normalizer, FTS5 + dense RRF engine
+│   │   ├── config.py                 # Pydantic settings & defaults
+│   │   ├── database.py               # Async SQLAlchemy engine & table bootstrapper
+│   │   └── main.py                   # FastAPI entrypoint, BYOK middleware & static SPA mount
+│   ├── .env.example                  # Sample environment variables template
+│   ├── lexsentry.db                  # Pre-seeded SQLite database + FTS5 RAG index
+│   ├── requirements.txt              # Python dependencies (includes pydantic[email])
+│   ├── seed_db.py                    # Core jurisprudence database seeder
+│   └── run_scraper.py                # Standalone scraper test CLI
+├── frontend/
+│   ├── public/
+│   │   ├── docs/*.pdf                # Pre-generated certified primary court/regulator PDFs
+│   │   ├── favicon.ico               # Multi-size legal cyber-scales app icon
+│   │   ├── icon-*.png / icon.png / logo.png
 │   ├── src/
-│   │   └── app/                              # Next.js App Router
-│   │       ├── globals.css                   # Tailwind CSS root stylesheet
-│   │       ├── layout.tsx                    # Root HTML layout and metadata
-│   │       └── page.tsx                      # Complete Legal Console interface
-│   ├── out/                                  # Compiled static HTML export (served by FastAPI)
-│   ├── package.json                          # Node.js dependencies and build scripts
-│   └── tailwind.config.ts                    # Tailwind CSS design system configuration
-│
-├── lexsentry.db                              # Pre-seeded SQLite database (included for instant local demo)
-├── run.py                                    # Unified Python orchestrator & app launcher
-├── run_all.bat                               # Windows 1-click Command Prompt concurrent launcher
-├── run_all.ps1                               # Windows 1-click PowerShell concurrent launcher
-├── CyberLawWatchAgent.spec                   # PyInstaller single-file build specification
-├── generate_project_report.py                # Generates comprehensive 5-page PDF report
-├── generate_tester_guide_pdf.py              # Generates tester guide PDF
-├── TESTER_GUIDE.md                           # Quick testing instructions for evaluators
-├── WEBSITE_INTEGRATION_GUIDE.md              # 4 website integration models for law firms
-└── README.md                                 # Comprehensive project documentation (this file)
+│   │   ├── app/
+│   │   │   ├── globals.css           # Tailwind CSS + Apple Light/Dark Liquid Glass styles
+│   │   │   ├── layout.tsx            # Root layout & icon metadata
+│   │   │   └── page.tsx              # Audit ledger, Evidence viewer, Drag-and-Drop Copilot, BYOK modal
+│   │   └── components/
+│   │       └── PremiumDropdown.tsx   # Glassmorphic filter & action dropdowns
+│   ├── out/                          # Static HTML export served by FastAPI / Docker
+│   ├── next.config.mjs               # Static export config (output: 'export', images.unoptimized)
+│   └── package.json
+├── lexsentry.db                      # Pre-seeded sample DB at root (synced for instant demo)
+├── run.py                            # Unified Python desktop/dev orchestrator
+├── run_all.bat / run_all.ps1         # 1-click Windows dual-server dev launchers
+├── CyberLawWatchAgent.spec           # PyInstaller Windows executable spec
+├── TESTER_GUIDE.md                   # Evaluator walkthrough
+└── WEBSITE_INTEGRATION_GUIDE.md      # Intranet/iframe/widget integration guide
 ```
 
 ---
 
 ## 🔧 Troubleshooting & FAQ
 
-### 1. Port 8080 or 3000 is already in use
-If another application is using port 8080 or 3000, find and terminate it:
-```powershell
-# Check which process is using port 8080:
-netstat -ano | findstr :8080
+### 1. Docker / Render fails at startup with `EmailStr` / `email-validator` `ImportError`
+Ensure `backend/requirements.txt` contains `pydantic[email]` (not bare `pydantic`), since `LoginRequest` in `app/schemas/__init__.py` uses `EmailStr`. Fixed in `requirements.txt`.
 
-# Kill process by PID:
-taskkill /PID <PID_NUMBER> /F
-```
-*(Alternatively, `run.py` automatically detects port conflicts and selects the next available port!)*
+### 2. Why do Render logs show `Failed to fetch (api.render.com)`?
+This is a browser/network issue connecting Render's dashboard UI to `api.render.com` (often caused by strict privacy/ad-blocker extensions or transient log stream drops). Disable extensions for `dashboard.render.com`, open an incognito window, or use the Render CLI.
 
-### 2. "Frontend not built. Run: cd frontend && npm run build"
-If running in Dev mode without starting the Next.js dev server, compile the frontend static export:
-```powershell
-cd frontend
-npm install
-npm run build
-```
-This generates the pre-compiled `frontend/out` directory that FastAPI serves at `http://127.0.0.1:8080/`.
+### 3. Copilot answers use Retrieval-Only fallback in cloud production
+In `APP_ENV=production` with no server `GEMINI_API_KEY`, the backend purposefully avoids exposing a shared key. Click **🔑 API Key Config** in the top bar and save your own Google AI Studio key—it stays in your browser's `localStorage` and authenticates only your requests via `X-Gemini-Api-Key`.
 
-### 3. AI Copilot returns fallback answers / "No API key configured"
-The application is fully functional offline using its verified statutory ratios. To enable the generative Gemini RAG engine:
-1. Click the **🔑 API Key Config** icon in the dashboard header.
-2. Paste your Google Gemini API key and click **Test & Validate Key**.
-3. Once the green confirmation appears, click **Save to .env & Activate**.
-
-### 4. PowerShell script execution policy error
-If `.\venv\Scripts\Activate.ps1` gives an execution policy error:
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\venv\Scripts\Activate.ps1
-```
-
----
-
-## 📄 License & Confidentiality
-
-Developed specifically for authoritative Indian cyber law practice, criminal appellate defense, and regulatory compliance.
-
-*All judicial citations and statutory references are based on certified copies from the Supreme Court of India, High Courts, Reserve Bank of India, and CERT-In.*
+### 4. Local port `8080` or `3000` already in use
+`run.py` automatically detects port conflicts and selects the next free port; for `run_all.ps1`, free the port via `netstat -ano | findstr :8080` and `taskkill /PID <PID> /F`.
 
 ---
 
