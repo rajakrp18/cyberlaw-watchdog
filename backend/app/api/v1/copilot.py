@@ -50,11 +50,11 @@ async def _call_gemini_grounded(system_prompt: str, user_prompt: str) -> Optiona
         "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
         "generationConfig": {
             "temperature": 0.15,
-            "maxOutputTokens": 2048,
+            "maxOutputTokens": 4096,
         },
     }
 
-    async with httpx.AsyncClient(timeout=18.0) as client:
+    async with httpx.AsyncClient(timeout=30.0) as client:
         for model_name in candidate_models:
             url = (
                 f"https://generativelanguage.googleapis.com/v1beta/models/"
@@ -66,10 +66,20 @@ async def _call_gemini_grounded(system_prompt: str, user_prompt: str) -> Optiona
                     data = resp.json()
                     candidates = data.get("candidates", [])
                     if candidates:
-                        parts = candidates[0].get("content", {}).get("parts", [])
-                        text_parts = [p.get("text", "") for p in parts if p.get("text")]
-                        if text_parts:
-                            return "\n".join(text_parts).strip()
+                        cand = candidates[0]
+                        finish_reason = cand.get("finishReason", "")
+                        parts = cand.get("content", {}).get("parts", [])
+                        text_parts = [
+                            p.get("text", "")
+                            for p in parts
+                            if p.get("text") and not p.get("thought")
+                        ]
+                        candidate_text = "\n".join(text_parts).strip()
+                        if finish_reason == "MAX_TOKENS" and len(candidate_text) < 200:
+                            logger.warning(f"[Copilot] Model {model_name} exhausted maxOutputTokens on thinking; retrying next model.")
+                            continue
+                        if candidate_text:
+                            return candidate_text
                 else:
                     logger.warning(
                         f"[Copilot] Model {model_name} returned HTTP {resp.status_code}: {resp.text[:180]}"

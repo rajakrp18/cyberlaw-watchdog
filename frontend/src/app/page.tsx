@@ -557,10 +557,17 @@ export default function Dashboard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ document_id: selectedDoc.id }),
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || `HTTP ${res.status}`);
+      }
       const data = await res.json();
+      if (!data?.body) {
+        throw new Error("Empty advisory draft returned by backend.");
+      }
       setGeneratedAlert(data);
-    } catch {
-      alert("Failed to generate alert.");
+    } catch (err: any) {
+      alert(`Failed to generate client advisory: ${err?.message || "Unknown error"}`);
     } finally {
       setIsGeneratingAlert(false);
     }

@@ -43,17 +43,20 @@ async def generate_client_alert(req: AlertRequest, db: AsyncSession = Depends(ge
         raise HTTPException(status_code=404, detail="Document or Impact Note not found.")
 
     # 2. Ask Gemini to draft the email
+    today_str = datetime.date.today().strftime("%d %B %Y")
     system_prompt = (
         "You are Senior Counsel Raj Poddar at a top-tier Indian cyber law practice. "
         "Your task is to draft an authoritative 'Urgent Client Advisory Alert' email to be sent to corporate and banking clients. "
         "Tone: Professional, urgent, highly authoritative, strategic. "
-        "Structure the email cleanly in Markdown: "
-        "\n1. Executive Summary & Legal Ratio"
-        "\n2. Critical Operational & Legal Impacts"
-        "\n3. Recommended Immediate Action Steps for In-House Counsel & Nodal Officers"
+        "Use the exact Date provided in the prompt (do not guess a past year). "
+        "Structure the full email cleanly in Markdown with complete sections and zero truncation:\n"
+        "1. Executive Summary & Legal Ratio\n"
+        "2. Critical Operational & Legal Impacts\n"
+        "3. Recommended Immediate Action Steps for In-House Counsel & Nodal Officers"
     )
 
     human_prompt = f"""
+Current Date: {today_str}
 Document Title: {doc.title}
 Authority: {doc.authority}
 What Happened: {doc.impact_note.what_happened}
@@ -66,29 +69,49 @@ Caution: {doc.impact_note.caution}
     body = None
 
     if settings.gemini_api_key:
-        models_to_try = [settings.gemini_model, "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash"]
-        for mod in models_to_try:
-            try:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{mod}:generateContent?key={settings.gemini_api_key}"
-                payload = {
-                    "contents": [{
-                        "parts": [{"text": f"{system_prompt}\n\n{human_prompt}"}]
-                    }],
-                    "generationConfig": {
-                        "temperature": 0.2,
-                        "maxOutputTokens": 2048,
+        models_to_try = []
+        for m in [settings.gemini_model, "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash"]:
+            if m and m not in models_to_try:
+                models_to_try.append(m)
+
+        async with httpx.AsyncClient(timeout=35.0) as client:
+            for mod in models_to_try:
+                try:
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{mod}:generateContent?key={settings.gemini_api_key}"
+                    payload = {
+                        "contents": [{
+                            "parts": [{"text": f"{system_prompt}\n\n{human_prompt}"}]
+                        }],
+                        "generationConfig": {
+                            "temperature": 0.2,
+                            "maxOutputTokens": 4096,
+                        }
                     }
-                }
-                async with httpx.AsyncClient(timeout=20.0) as client:
                     r = await client.post(url, json=payload)
                     if r.status_code == 200:
                         data = r.json()
                         candidates = data.get("candidates", [])
                         if candidates:
-                            body = candidates[0]["content"]["parts"][0]["text"]
-                            break
-            except Exception as ex:
-                logger.warning(f"Gemini alert drafting error with {mod}: {ex}")
+                            cand = candidates[0]
+                            finish_reason = cand.get("finishReason", "")
+                            parts = cand.get("content", {}).get("parts", [])
+                            text_parts = [
+                                p.get("text", "")
+                                for p in parts
+                                if p.get("text") and not p.get("thought")
+                            ]
+                            candidate_text = "\n".join(text_parts).strip()
+                            if finish_reason == "MAX_TOKENS" and len(candidate_text) < 400:
+                                logger.warning(f"Model {mod} exhausted maxOutputTokens on thinking (len={len(candidate_text)}); retrying next model.")
+                                continue
+                            if len(candidate_text) >= 180:
+                                body = candidate_text
+                                break
+                            logger.warning(f"Model {mod} returned abnormally short advisory ({len(candidate_text)} chars); retrying.")
+                    else:
+                        logger.warning(f"Gemini alert model {mod} returned HTTP {r.status_code}")
+                except Exception as ex:
+                    logger.warning(f"Gemini alert drafting error with {mod}: {ex}")
 
     # Fallback advisory if API is offline
     if not body:
