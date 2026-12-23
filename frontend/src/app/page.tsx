@@ -387,7 +387,7 @@ export default function Dashboard() {
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 8;
+  const [itemsPerPage, setItemsPerPage] = useState(20);
 
   // Gemini API Key Config State
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
@@ -1330,10 +1330,32 @@ export default function Dashboard() {
 
             {filteredDocs.length > 0 && (
               <div className="px-4 py-3 bg-slate-50/90 dark:bg-[#090E1B] border-t border-slate-200/90 dark:border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-                <div className="text-slate-500 dark:text-slate-400 font-medium tabular-nums">
-                  Showing <span className="font-bold text-slate-800 dark:text-slate-200">{startIndex + 1}</span>–
-                  <span className="font-bold text-slate-800 dark:text-slate-200">{endIndex}</span> of{" "}
-                  <span className="font-bold text-slate-800 dark:text-slate-200">{filteredDocs.length}</span> records
+                <div className="flex items-center gap-3 flex-wrap">
+                  <div className="text-slate-500 dark:text-slate-400 font-medium tabular-nums">
+                    Showing <span className="font-bold text-slate-800 dark:text-slate-200">{startIndex + 1}</span>–
+                    <span className="font-bold text-slate-800 dark:text-slate-200">{endIndex}</span> of{" "}
+                    <span className="font-bold text-slate-800 dark:text-slate-200">{filteredDocs.length}</span> records
+                  </div>
+                  <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#0D1322] border border-slate-200 dark:border-slate-800 rounded-lg p-0.5 text-[11px]">
+                    <span className="text-slate-400 dark:text-slate-500 font-semibold px-1.5">Rows:</span>
+                    {[10, 20, 50].map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => {
+                          setItemsPerPage(size);
+                          setCurrentPage(1);
+                        }}
+                        className={`px-2 py-0.5 rounded-md font-bold transition-colors cursor-pointer tabular-nums ${
+                          itemsPerPage === size
+                            ? "bg-white dark:bg-[#16213A] text-blue-700 dark:text-cyan-300 shadow-2xs"
+                            : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                        }`}
+                      >
+                        {size}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
