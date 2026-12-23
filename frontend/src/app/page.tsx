@@ -36,6 +36,7 @@ import {
   SlidersHorizontal,
   Building2,
   Pencil,
+  BookOpen,
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { PremiumDropdown, DropdownOption } from "@/components/PremiumDropdown";
@@ -350,9 +351,12 @@ export default function Dashboard() {
     setGeneratedTask(null);
   }, [selectedDoc?.id]);
 
-  // T-63 Task State
+  // Case Action Task State
   const [generatedTask, setGeneratedTask] = useState<any | null>(null);
   const [isGeneratingTask, setIsGeneratingTask] = useState(false);
+
+  // User Guide Modal State
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
 
   // Copilot State
   const [isCopilotOpen, setIsCopilotOpen] = useState(false);
@@ -619,7 +623,7 @@ export default function Dashboard() {
     }
   };
 
-  const handleGenerateT63Task = async (matter: any) => {
+  const handleGenerateCaseTask = async (matter: any) => {
     if (!selectedDoc) return;
     setIsGeneratingTask(true);
     try {
@@ -639,7 +643,7 @@ export default function Dashboard() {
       const data = await res.json();
       setGeneratedTask(data);
     } catch {
-      alert("Failed to generate T-63 task.");
+      alert("Failed to draft case action task.");
     } finally {
       setIsGeneratingTask(false);
     }
@@ -717,6 +721,15 @@ export default function Dashboard() {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <button
+              onClick={() => setIsGuideOpen(true)}
+              className="bg-blue-50/90 dark:bg-cyan-500/10 hover:bg-blue-100 dark:hover:bg-cyan-500/20 text-blue-700 dark:text-cyan-300 border border-blue-200 dark:border-cyan-500/30 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all shrink-0 cursor-pointer active:scale-95"
+              title="Open New User Guide & Feature Reference"
+            >
+              <BookOpen className="h-3.5 w-3.5 shrink-0" />
+              <span className="whitespace-nowrap">How It Works</span>
+            </button>
+
             <button
               onClick={handleRefreshFeed}
               disabled={isRefreshing}
@@ -1984,12 +1997,17 @@ export default function Dashboard() {
 
                   {/* Matched Firm Matters */}
                   <div className="bg-white dark:bg-[#0D1322] rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-                    <div className="p-3.5 border-b border-slate-100 dark:border-slate-800 bg-indigo-50/70 dark:bg-[#11192E] flex justify-between items-center">
-                      <h3 className="text-xs font-bold text-indigo-950 dark:text-white flex items-center gap-1.5">
-                        <Briefcase className="h-4 w-4 text-indigo-600 dark:text-indigo-400" /> Matched Firm Matters
-                        (CMS Linkage)
-                      </h3>
-                      <span className="text-[10px] bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded font-bold">
+                    <div className="p-3.5 border-b border-slate-100 dark:border-slate-800 bg-indigo-50/70 dark:bg-[#11192E] flex justify-between items-start gap-2">
+                      <div>
+                        <h3 className="text-xs font-bold text-indigo-950 dark:text-white flex items-center gap-1.5">
+                          <Briefcase className="h-4 w-4 text-indigo-600 dark:text-indigo-400" /> Matched Client
+                          Matters
+                        </h3>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          Firm cases linked by shared legal topic tags — draft an associate action memo below.
+                        </p>
+                      </div>
+                      <span className="text-[10px] bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded font-bold shrink-0">
                         {
                           getMatchedMatters(
                             selectedDoc.classification?.tags || selectedDoc.classification?.tags_json || []
@@ -2005,27 +2023,31 @@ export default function Dashboard() {
                       ).map((matter) => (
                         <div
                           key={matter.id}
-                          className="p-3 bg-slate-50 dark:bg-[#080D1A] rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-2"
+                          className="p-3 bg-slate-50 dark:bg-[#080D1A] rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-2.5"
                         >
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] font-black bg-indigo-100 dark:bg-indigo-500/20 text-indigo-800 dark:text-indigo-300 px-1.5 py-0.5 rounded">
-                                {matter.id}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[10px] font-black bg-indigo-100 dark:bg-indigo-500/20 text-indigo-800 dark:text-indigo-300 px-1.5 py-0.5 rounded border border-indigo-200/70 dark:border-indigo-500/30">
+                                Case File: {matter.id}
                               </span>
                               <span className="font-bold text-xs text-slate-900 dark:text-white">
                                 {matter.title}
                               </span>
                             </div>
+                            <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-1">
+                              Client: {matter.client} • {matter.court}
+                            </p>
                             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                               {matter.summary}
                             </p>
                           </div>
                           <button
-                            onClick={() => handleGenerateT63Task(matter)}
+                            onClick={() => handleGenerateCaseTask(matter)}
                             disabled={isGeneratingTask}
-                            className="shrink-0 text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-1.5 rounded-lg transition shadow-sm cursor-pointer"
+                            className="shrink-0 text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-1.5 rounded-lg transition shadow-sm cursor-pointer disabled:opacity-50"
+                            title={`Draft a human-approved follow-up legal action task for Case File ${matter.id}`}
                           >
-                            Generate T-63 Task
+                            Draft Case Action
                           </button>
                         </div>
                       ))}
@@ -2040,16 +2062,16 @@ export default function Dashboard() {
                   </div>
 
                   {generatedTask && (
-                    <div className="bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-700/60 rounded-xl p-4 shadow-sm">
-                      <div className="flex justify-between items-start">
+                    <div className="bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-700/60 rounded-xl p-4 shadow-sm space-y-1.5">
+                      <div className="flex justify-between items-center gap-2">
                         <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-bold text-xs">
-                          <CheckCircle className="h-4 w-4" /> Proposed T-63 Action Created
+                          <CheckCircle className="h-4 w-4 shrink-0" /> Proposed Case Action Drafted
                         </div>
                         <span className="text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 px-2 py-0.5 rounded">
-                          {generatedTask.task_code}
+                          {generatedTask.task_code} • Pending Approval
                         </span>
                       </div>
-                      <p className="text-xs text-emerald-900 dark:text-emerald-100 mt-1 font-medium">
+                      <p className="text-xs text-emerald-900 dark:text-emerald-100 font-medium leading-relaxed">
                         {generatedTask.description}
                       </p>
                     </div>
@@ -2075,8 +2097,8 @@ export default function Dashboard() {
                           </h3>
                           <span className="text-[10px] text-slate-400 dark:text-slate-500">
                             {sortedReviews.length > 1
-                              ? `HITL Safeguard • ${sortedReviews.length} revisions`
-                              : "HITL Safeguard"}
+                              ? `Human Review Gate • ${sortedReviews.length} revisions`
+                              : "Human Review Gate"}
                           </span>
                         </div>
 
@@ -2435,6 +2457,169 @@ export default function Dashboard() {
                 className="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-5 py-2 rounded-xl text-xs font-bold transition cursor-pointer"
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Interactive New User Guide & Workflow Modal */}
+      {isGuideOpen && (
+        <div className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+          <div className="bg-white dark:bg-[#0D1322] w-full max-w-4xl max-h-[88vh] overflow-hidden flex flex-col rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800">
+            <div className="p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#070B14] flex justify-between items-center">
+              <div className="flex items-center gap-3">
+                <div className="bg-blue-500/15 dark:bg-cyan-500/15 p-2.5 rounded-xl border border-blue-300/40 dark:border-cyan-400/30">
+                  <BookOpen className="h-5 w-5 text-blue-600 dark:text-cyan-400" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+                    Platform Guide — How Cyber Law Watch Agent Works
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    End-to-end guide for legal triage, client case linking, Hybrid RAG Copilot, and human sign-off
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsGuideOpen(false)}
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1.5 rounded-lg hover:bg-slate-200/60 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="p-5 sm:p-6 space-y-5 overflow-y-auto bg-slate-50/70 dark:bg-[#090E1B] text-xs">
+              {/* 4-Step End-to-End Flow */}
+              <div>
+                <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-cyan-300 mb-3">
+                  End-to-End Workflow (From Web Scrape to Legal Action)
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="p-4 rounded-xl bg-white dark:bg-[#10182B] border border-slate-200 dark:border-slate-800 space-y-1.5">
+                    <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs">
+                      <span className="h-5 w-5 rounded-md bg-blue-600 dark:bg-cyan-600 text-white text-[10px] font-black flex items-center justify-center">
+                        1
+                      </span>
+                      Monitor & Store Articles (Newest First)
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                      <strong>Refresh Feed</strong> (and the hourly background monitor) scrapes High Court, Supreme Court,
+                      RBI, CERT-In, and legal news RSS feeds. Articles are saved permanently in local SQLite sorted{" "}
+                      <strong>newest-first</strong> and deduplicated by SHA-256 hash — older records are never deleted.
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-white dark:bg-[#10182B] border border-slate-200 dark:border-slate-800 space-y-1.5">
+                    <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs">
+                      <span className="h-5 w-5 rounded-md bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center">
+                        2
+                      </span>
+                      AI Triage & Vector Indexing (Gemini + FTS5)
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                      <strong>Gemini Flash</strong> assigns legal tags, priority (P0/P1/P2), and an{" "}
+                      <strong>AI Impact Note</strong>. Then the indexer splits text into section chunks, adds them to{" "}
+                      <strong>SQLite FTS5</strong> (exact citations), and stores{" "}
+                      <strong>gemini-embedding-001</strong> vectors for semantic search.
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-white dark:bg-[#10182B] border border-slate-200 dark:border-slate-800 space-y-1.5">
+                    <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs">
+                      <span className="h-5 w-5 rounded-md bg-emerald-600 text-white text-[10px] font-black flex items-center justify-center">
+                        3
+                      </span>
+                      Inspect, Link Cases & Lawyer Sign-Off
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                      Click <strong>Inspect &amp; Review</strong> on any row to view its certified PDF brief or original
+                      article, match client files via <strong>Draft Case Action</strong>, generate an email with{" "}
+                      <strong>Draft Client Advisory</strong>, and record advocate approval (editable via{" "}
+                      <strong>Edit Sign-Off</strong>).
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-white dark:bg-[#10182B] border border-slate-200 dark:border-slate-800 space-y-1.5">
+                    <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs">
+                      <span className="h-5 w-5 rounded-md bg-cyan-600 text-white text-[10px] font-black flex items-center justify-center">
+                        4
+                      </span>
+                      Ask Cyber Watch Copilot (Hybrid RAG)
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                      Open the bottom-right chat button to ask legal questions across <strong>all</strong> stored
+                      documents. Hybrid RAG fuses keyword BM25 + Gemini vector search, enforces citation abstention
+                      guards, and shows clickable PDF links and raw retrieved chunks.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Plain-English Glossary */}
+              <div>
+                <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-cyan-300 mb-3">
+                  Quick Feature & Badge Reference
+                </h4>
+                <div className="bg-white dark:bg-[#10182B] border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
+                  <div className="p-3.5 flex flex-col sm:flex-row sm:items-center gap-2">
+                    <span className="font-bold text-slate-900 dark:text-white sm:w-48 shrink-0">
+                      Priority (P0 / P1 / P2)
+                    </span>
+                    <span className="text-slate-600 dark:text-slate-300">
+                      <strong>P0</strong> = Immediate court precedent or binding directive; <strong>P1</strong> = High
+                      enforcement priority; <strong>P2</strong> = Background compliance or news context.
+                    </span>
+                  </div>
+                  <div className="p-3.5 flex flex-col sm:flex-row sm:items-center gap-2">
+                    <span className="font-bold text-slate-900 dark:text-white sm:w-48 shrink-0">
+                      Case File IDs &amp; Draft Case Action
+                    </span>
+                    <span className="text-slate-600 dark:text-slate-300">
+                      <strong>CY-2024-088 / 104 / 142 / 177</strong> are active firm sample matters auto-matched by
+                      shared topic tags. Clicking <strong>Draft Case Action</strong> prepares a pending-approval follow-up
+                      task for associates handling that client file.
+                    </span>
+                  </div>
+                  <div className="p-3.5 flex flex-col sm:flex-row sm:items-center gap-2">
+                    <span className="font-bold text-slate-900 dark:text-white sm:w-48 shrink-0">
+                      Official PDF vs Original Article
+                    </span>
+                    <span className="text-slate-600 dark:text-slate-300">
+                      External news sites block browser frame embedding, so <strong>Official PDF</strong> renders a clean
+                      certified brief locally while <strong>Original Source Article</strong> opens the publisher link in
+                      a new tab.
+                    </span>
+                  </div>
+                  <div className="p-3.5 flex flex-col sm:flex-row sm:items-center gap-2">
+                    <span className="font-bold text-slate-900 dark:text-white sm:w-48 shrink-0">
+                      Lawyer Validation (HITL Safeguard)
+                    </span>
+                    <span className="text-slate-600 dark:text-slate-300">
+                      Human-in-the-Loop gate ensuring every AI classification is verified by counsel before approval.
+                      Once signed off, the form locks automatically and can be updated via{" "}
+                      <strong>Edit Sign-Off</strong>.
+                    </span>
+                  </div>
+                  <div className="p-3.5 flex flex-col sm:flex-row sm:items-center gap-2">
+                    <span className="font-bold text-slate-900 dark:text-white sm:w-48 shrink-0">
+                      API Key Config
+                    </span>
+                    <span className="text-slate-600 dark:text-slate-300">
+                      Validates and stores your Gemini API key (powers AI triage, vector embeddings, Copilot RAG, and
+                      Client Advisory drafting). Offline keyword RAG search via SQLite FTS5 still works without a key.
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 bg-white dark:bg-[#0D1322] border-t border-slate-200 dark:border-slate-800 flex justify-end">
+              <button
+                onClick={() => setIsGuideOpen(false)}
+                className="bg-blue-600 dark:bg-cyan-600 hover:bg-blue-700 dark:hover:bg-cyan-500 text-white px-5 py-2 rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+              >
+                Got It — Back to Dashboard
               </button>
             </div>
           </div>

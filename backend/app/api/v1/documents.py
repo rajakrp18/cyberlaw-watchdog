@@ -780,7 +780,7 @@ async def generate_task(
     task_req: TaskCreateRequest,
     db: AsyncSession = Depends(get_db)
 ) -> Any:
-    """Generate a proposed T-63 task linked to a client matter."""
+    """Generate a proposed follow-up case action task linked to a matched client matter."""
     result = await db.execute(
         select(Document)
         .options(selectinload(Document.impact_note))
@@ -790,7 +790,7 @@ async def generate_task(
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
 
-    task_num = f"T63-{uuid.uuid4().hex[:6].upper()}"
+    task_num = f"TASK-{uuid.uuid4().hex[:6].upper()}"
     what_changed = doc.impact_note.what_changed if doc.impact_note else "Recent authoritative ruling"
 
     desc = (
@@ -804,7 +804,7 @@ async def generate_task(
     return TaskResponse(
         task_id=str(uuid.uuid4()),
         task_code=task_num,
-        title=f"T-63: Review Impact of {doc.title[:45]}... on {task_req.matter_reference}",
+        title=f"Case Action: Review Impact of {doc.title[:45]}... on {task_req.matter_reference}",
         description=desc,
         matter_reference=task_req.matter_reference,
         status="PENDING_APPROVAL",
